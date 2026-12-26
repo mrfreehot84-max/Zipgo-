@@ -1,0 +1,2998 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#111111" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="ZipGo" />
+  <meta name="description" content="ZipGo - Fast Bike Taxi & Local Parcel Delivery" />
+  <title>ZipGo - Fast Bike Taxi & Local Parcel Delivery</title>
+
+  <!-- Google Fonts: Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Leaflet HD Map CSS & JS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+  <!-- Supabase JS v2 -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <!-- Dynamic PWA Manifest & Apple Touch Icon Setup -->
+  <script>
+    (function setupPWA() {
+      const svgLogo = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+        <rect width="512" height="512" rx="112" fill="#FFD600"/>
+        <path d="M168 128 H366 L326 178 H238 L210 212 H122 L152 178 H196 L218 152 H150 Z" fill="#111111"/>
+        <path d="M98 256 L332 232 L322 198 L414 256 L322 314 L332 280 Z" fill="#111111"/>
+        <path d="M126 220 L218 214 L204 232 H114 Z" fill="#111111"/>
+        <path d="M114 282 H188 L174 300 H102 Z" fill="#111111"/>
+        <path d="M194 294 H284 L256 328 H350 L312 374 H132 L170 328 Z" fill="#111111"/>
+        <text x="256" y="454" font-family="Arial, Helvetica, sans-serif" font-weight="900" font-size="78" fill="#111111" text-anchor="middle" letter-spacing="-2">ZipGo</text>
+      </svg>`;
+      const iconUrl = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svgLogo);
+
+      const appleIcon = document.createElement("link");
+      appleIcon.rel = "apple-touch-icon";
+      appleIcon.href = iconUrl;
+      document.head.appendChild(appleIcon);
+
+      const favIcon = document.createElement("link");
+      favIcon.rel = "icon";
+      favIcon.type = "image/svg+xml";
+      favIcon.href = iconUrl;
+      document.head.appendChild(favIcon);
+
+      const manifest = {
+        name: "ZipGo - Fast Bike Taxi & Local Parcel Delivery",
+        short_name: "ZipGo",
+        description: "Fast Bike Taxi & Local Parcel Delivery",
+        start_url: "./",
+        display: "standalone",
+        background_color: "#111111",
+        theme_color: "#FFD600",
+        orientation: "portrait",
+        icons: [
+          { src: iconUrl, sizes: "192x192", type: "image/svg+xml", purpose: "any maskable" },
+          { src: iconUrl, sizes: "512x512", type: "image/svg+xml", purpose: "any maskable" }
+        ]
+      };
+      const manifestBlob = new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" });
+      const manifestLink = document.createElement("link");
+      manifestLink.rel = "manifest";
+      manifestLink.href = URL.createObjectURL(manifestBlob);
+      document.head.appendChild(manifestLink);
+    })();
+  </script>
+
+  <style>
+    * {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+
+    body {
+      background-color: #09090B;
+      color: #111111;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+    }
+
+    /* App Shell Container for Mobile-First Startup Experience */
+    #app-shell {
+      max-width: 480px;
+      margin: 0 auto;
+      min-height: 100vh;
+      background-color: #F8F9FA;
+      position: relative;
+      box-shadow: 0 0 50px rgba(0, 0, 0, 0.45);
+      overflow-x: hidden;
+    }
+
+    /* Explicit Map Heights as required */
+    #customer-map, #rider-map {
+      height: 340px;
+      width: 100%;
+      z-index: 1;
+      background-color: #EAECEF;
+    }
+
+    /* Custom GPS Pulsing Radar Dot */
+    .gps-pulse-wrapper {
+      position: relative;
+      width: 24px;
+      height: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .gps-pulse-ring {
+      position: absolute;
+      width: 36px;
+      height: 36px;
+      border-radius: 9999px;
+      background: rgba(37, 99, 235, 0.35);
+      animation: gpsPulse 1.8s infinite ease-out;
+    }
+    .gps-pulse-core {
+      width: 14px;
+      height: 14px;
+      border-radius: 9999px;
+      background: #2563EB;
+      border: 3px solid #FFFFFF;
+      box-shadow: 0 2px 8px rgba(37, 99, 235, 0.8);
+      z-index: 2;
+    }
+
+    @keyframes gpsPulse {
+      0% { transform: scale(0.4); opacity: 1; }
+      100% { transform: scale(1.8); opacity: 0; }
+    }
+
+    /* Radar Search Animation */
+    .radar-wave {
+      position: absolute;
+      border: 3px solid #FFD600;
+      border-radius: 9999px;
+      animation: radarExpand 2s infinite ease-out;
+    }
+    .radar-wave:nth-child(2) { animation-delay: 0.65s; }
+    .radar-wave:nth-child(3) { animation-delay: 1.3s; }
+
+    @keyframes radarExpand {
+      0% { width: 48px; height: 48px; opacity: 0.9; }
+      100% { width: 220px; height: 220px; opacity: 0; }
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 4px; height: 4px; }
+    ::-webkit-scrollbar-thumb { background: #D1D5DB; border-radius: 9999px; }
+
+    /* Slide Up Animation */
+    @keyframes slideUp {
+      from { transform: translateY(24px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .animate-slide-up {
+      animation: slideUp 0.32s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* Leaflet Custom Control Cleanup */
+    .leaflet-control-attribution {
+      font-size: 9px !important;
+      background: rgba(255, 255, 255, 0.75) !important;
+      border-radius: 6px 0 0 0;
+    }
+  </style>
+</head>
+<body>
+
+<div id="app-shell">
+
+  <!-- ==================== 1. SPLASH SCREEN ==================== -->
+  <div id="splash-screen" class="fixed inset-0 z-[9999] max-w-[480px] mx-auto bg-[#111111] flex flex-col items-center justify-center p-6 transition-opacity duration-500">
+    <div class="w-32 h-32 rounded-[28px] overflow-hidden shadow-2xl shadow-[#FFD600]/25 mb-6 animate-bounce">
+      <!-- Official ZipGo Brand Logo SVG -->
+      <svg viewBox="0 0 512 512" class="w-full h-full">
+        <rect width="512" height="512" rx="112" fill="#FFD600"/>
+        <path d="M168 128 H366 L326 178 H238 L210 212 H122 L152 178 H196 L218 152 H150 Z" fill="#111111"/>
+        <path d="M98 256 L332 232 L322 198 L414 256 L322 314 L332 280 Z" fill="#111111"/>
+        <path d="M126 220 L218 214 L204 232 H114 Z" fill="#111111"/>
+        <path d="M114 282 H188 L174 300 H102 Z" fill="#111111"/>
+        <path d="M194 294 H284 L256 328 H350 L312 374 H132 L170 328 Z" fill="#111111"/>
+        <text x="256" y="454" font-family="Plus Jakarta Sans, Arial, sans-serif" font-weight="900" font-size="78" fill="#111111" text-anchor="middle" letter-spacing="-2">ZipGo</text>
+      </svg>
+    </div>
+    <h1 class="text-4xl font-extrabold text-white tracking-tight">Zip<span class="text-[#FFD600]">Go</span></h1>
+    <p class="text-gray-300 text-sm font-medium mt-2 text-center" data-i18n="tagline">Fast Bike Taxi & Local Parcel Delivery</p>
+    <div class="mt-10 flex items-center gap-2">
+      <span class="w-2.5 h-2.5 rounded-full bg-[#FFD600] animate-ping"></span>
+      <span class="text-xs text-[#FFD600] font-semibold tracking-wider uppercase">Initializing Ultra-Fast Mobility...</span>
+    </div>
+  </div>
+
+  <!-- ==================== GLOBAL TOP HEADER ==================== -->
+  <header id="top-header" class="sticky top-0 z-50 bg-[#111111] text-white px-4 py-3 flex items-center justify-between border-b border-white/10">
+    <!-- Left: Official Logo + Brand -->
+    <div class="flex items-center gap-2.5">
+      <div class="w-10 h-10 rounded-xl overflow-hidden flex-shrink-0 shadow-md">
+        <svg viewBox="0 0 512 512" class="w-full h-full">
+          <rect width="512" height="512" rx="112" fill="#FFD600"/>
+          <path d="M168 128 H366 L326 178 H238 L210 212 H122 L152 178 H196 L218 152 H150 Z" fill="#111111"/>
+          <path d="M98 256 L332 232 L322 198 L414 256 L322 314 L332 280 Z" fill="#111111"/>
+          <path d="M126 220 L218 214 L204 232 H114 Z" fill="#111111"/>
+          <path d="M114 282 H188 L174 300 H102 Z" fill="#111111"/>
+          <path d="M194 294 H284 L256 328 H350 L312 374 H132 L170 328 Z" fill="#111111"/>
+          <text x="256" y="454" font-family="Plus Jakarta Sans, Arial, sans-serif" font-weight="900" font-size="78" fill="#111111" text-anchor="middle" letter-spacing="-2">ZipGo</text>
+        </svg>
+      </div>
+      <div>
+        <div class="flex items-center gap-1.5">
+          <span class="font-extrabold text-lg tracking-tight leading-none">Zip<span class="text-[#FFD600]">Go</span></span>
+          <span id="header-role-badge" class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-[#FFD600] text-[#111111]">Customer</span>
+        </div>
+        <p class="text-[10px] text-gray-400 leading-tight mt-0.5 truncate max-w-[145px]" data-i18n="tagline">Fast Bike Taxi & Local Parcel Delivery</p>
+      </div>
+    </div>
+
+    <!-- Right: Language Switcher (🌐) & Help/Support -->
+    <div class="flex items-center gap-2">
+      <!-- Language Switcher -->
+      <div class="relative">
+        <select id="language-select" onchange="changeLanguage(this.value)" aria-label="Language Switcher"
+          class="appearance-none bg-[#1F1F23] text-white text-xs font-semibold pl-7 pr-2.5 py-2 rounded-xl border border-white/15 focus:outline-none focus:border-[#FFD600] cursor-pointer">
+          <option value="en">EN</option>
+          <option value="hi">हिन्दी</option>
+          <option value="ur">اردو</option>
+          <option value="pa">ਪੰਜਾਬੀ</option>
+          <option value="bn">বাংলা</option>
+          <option value="ta">தமிழ்</option>
+          <option value="te">తెలుగు</option>
+          <option value="mr">मराठी</option>
+        </select>
+        <span class="absolute left-2 top-1/2 -translate-y-1/2 text-sm pointer-events-none">🌐</span>
+      </div>
+
+      <!-- Help / Support Button -->
+      <button onclick="openSupportModal()"
+        class="bg-[#FFD600] hover:bg-[#eab308] text-[#111111] text-xs font-bold px-3 py-2 rounded-xl flex items-center gap-1 shadow-sm active:scale-95 transition">
+        <span>💬</span>
+        <span data-i18n="helpBtn">Help / Support</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ==================== 2. LOGIN & VISIBLE OTP SCREEN ==================== -->
+  <section id="auth-screen" class="min-h-[calc(100vh-64px)] bg-[#111111] text-white px-5 pt-4 pb-10 flex flex-col justify-between">
+    <div>
+      <!-- Top Toggle: ONLY Customer Mode and Rider Mode -->
+      <div class="bg-[#1E1E22] p-1.5 rounded-2xl grid grid-cols-2 gap-1.5 border border-white/10 mb-6">
+        <button id="toggle-customer-btn" onclick="switchAuthRole('customer')"
+          class="py-2.5 rounded-xl text-xs font-extrabold transition-all bg-[#FFD600] text-[#111111] shadow">
+          🛵 <span data-i18n="customerMode">Customer Mode</span>
+        </button>
+        <button id="toggle-rider-btn" onclick="switchAuthRole('rider')"
+          class="py-2.5 rounded-xl text-xs font-extrabold transition-all text-gray-300 hover:text-white">
+          🏍️ <span data-i18n="riderMode">Rider Mode</span>
+        </button>
+      </div>
+
+      <!-- Brand Hero Card -->
+      <div class="flex items-center gap-4 mb-6 bg-white/5 p-4 rounded-3xl border border-white/10">
+        <div class="w-16 h-16 rounded-2xl overflow-hidden flex-shrink-0 shadow-lg">
+          <svg viewBox="0 0 512 512" class="w-full h-full">
+            <rect width="512" height="512" rx="112" fill="#FFD600"/>
+            <path d="M168 128 H366 L326 178 H238 L210 212 H122 L152 178 H196 L218 152 H150 Z" fill="#111111"/>
+            <path d="M98 256 L332 232 L322 198 L414 256 L322 314 L332 280 Z" fill="#111111"/>
+            <path d="M126 220 L218 214 L204 232 H114 Z" fill="#111111"/>
+            <path d="M114 282 H188 L174 300 H102 Z" fill="#111111"/>
+            <path d="M194 294 H284 L256 328 H350 L312 374 H132 L170 328 Z" fill="#111111"/>
+            <text x="256" y="454" font-family="Plus Jakarta Sans, Arial, sans-serif" font-weight="900" font-size="78" fill="#111111" text-anchor="middle" letter-spacing="-2">ZipGo</text>
+          </svg>
+        </div>
+        <div>
+          <h2 id="auth-heading" class="text-xl font-extrabold text-white" data-i18n="welcomeCustomer">Ride & Send Parcels Fast</h2>
+          <p class="text-xs text-[#FFD600] font-semibold mt-0.5" data-i18n="tagline">Fast Bike Taxi & Local Parcel Delivery</p>
+        </div>
+      </div>
+
+      <!-- Login Form Card -->
+      <div class="bg-white text-[#111111] rounded-3xl p-5 shadow-2xl">
+        <div class="space-y-4">
+          <!-- Full Name -->
+          <div>
+            <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5" data-i18n="fullNameLabel">Full Name</label>
+            <input type="text" id="auth-name" placeholder="Enter your full name"
+              class="w-full px-4 py-3.5 rounded-2xl bg-gray-100 border border-gray-200 text-sm font-semibold focus:outline-none focus:border-[#111111] focus:bg-white transition" />
+          </div>
+
+          <!-- 10-Digit Mobile Number (type="tel") -->
+          <div>
+            <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5" data-i18n="mobileLabel">10-Digit Mobile Number</label>
+            <div class="flex items-center bg-gray-100 border border-gray-200 rounded-2xl overflow-hidden focus-within:border-[#111111] focus-within:bg-white">
+              <span class="px-3.5 py-3.5 text-sm font-extrabold text-gray-700 border-r border-gray-200">+91</span>
+              <input type="tel" id="auth-phone" maxlength="10" inputmode="numeric" placeholder="9876543210"
+                class="w-full px-3.5 py-3.5 bg-transparent text-sm font-bold tracking-wider focus:outline-none" />
+            </div>
+          </div>
+
+          <!-- Rider Bike Number (Shown only in Rider Mode) -->
+          <div id="rider-bike-field" class="hidden">
+            <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5" data-i18n="bikeNumberLabel">Vehicle / Bike Number</label>
+            <input type="text" id="auth-bike" placeholder="UP 32 AB 1234"
+              class="w-full px-4 py-3.5 rounded-2xl bg-gray-100 border border-gray-200 text-sm font-bold uppercase focus:outline-none focus:border-[#111111] focus:bg-white transition" />
+            <p class="text-[11px] text-emerald-700 font-bold mt-1.5">🎁 New Riders get ₹50 Free Welcome Wallet Credit!</p>
+          </div>
+
+          <!-- Send OTP Button -->
+          <button id="send-otp-btn" onclick="handleSendOTP()"
+            class="w-full py-3.5 rounded-2xl bg-[#111111] hover:bg-black text-[#FFD600] font-extrabold text-sm tracking-wide shadow-lg active:scale-[0.98] transition">
+            <span data-i18n="sendOtpBtn">Send OTP</span> →
+          </button>
+        </div>
+
+        <!-- VISIBLE 4-DIGIT OTP SECTION -->
+        <div id="otp-verification-box" class="hidden mt-5 pt-5 border-t border-dashed border-gray-300 animate-slide-up">
+          <!-- Bright Yellow-and-Black Banner Directly Above Input -->
+          <div class="bg-[#FFD600] border-2 border-[#111111] rounded-2xl p-3.5 mb-3.5 text-center shadow-md">
+            <p class="text-xs font-bold text-[#111111] uppercase tracking-wider" data-i18n="yourOtpText">Your Verification OTP is:</p>
+            <div id="visible-otp-display" class="text-3xl font-black text-[#111111] tracking-[0.25em] mt-1 select-all">0000</div>
+          </div>
+
+          <div class="flex items-center justify-between mb-1.5">
+            <label class="text-xs font-bold text-gray-700 uppercase" data-i18n="enterOtpLabel">Enter 4-Digit OTP</label>
+            <button type="button" onclick="autoFillAuthOTP()"
+              class="text-xs font-extrabold bg-[#111111] text-[#FFD600] px-2.5 py-1 rounded-lg active:scale-95 transition">
+              ⚡ <span data-i18n="autoFillOtpBtn">Tap to Auto-Fill OTP</span>
+            </button>
+          </div>
+
+          <input type="tel" id="auth-otp-input" maxlength="4" inputmode="numeric" placeholder="Enter 4-digit OTP"
+            class="w-full px-4 py-3.5 rounded-2xl bg-gray-100 border-2 border-[#111111] text-center text-xl font-black tracking-[0.4em] focus:outline-none focus:bg-white mb-3.5" />
+
+          <button id="verify-otp-btn" onclick="handleVerifyOTP()"
+            class="w-full py-3.5 rounded-2xl bg-[#FFD600] hover:bg-[#eab308] text-[#111111] font-extrabold text-sm border-2 border-[#111111] shadow-lg active:scale-[0.98] transition">
+            ✅ <span data-i18n="verifyContinueBtn">Verify & Continue</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Clean Footer (Zero Admin Links/Icons) -->
+    <div class="text-center mt-6">
+      <p class="text-[11px] text-gray-400">© 2026 ZipGo Mobility Technologies. All rights reserved.</p>
+    </div>
+  </section>
+
+  <!-- ==================== 3. CUSTOMER MODE DASHBOARD ==================== -->
+  <main id="customer-app" class="hidden pb-24">
+
+    <!-- TAB 1: HOME (MAP + BOOKING + ACTIVE RIDE) -->
+    <div id="cust-tab-home" class="block">
+      <!-- Map Wrapper with Floating Controls -->
+      <div class="relative w-full">
+        <div id="customer-map"></div>
+
+        <!-- Top Left Live GPS Status Badge -->
+        <div class="absolute top-3 left-3 z-[400] bg-[#111111]/90 backdrop-blur text-white px-3 py-1.5 rounded-full flex items-center gap-2 shadow-lg border border-white/15">
+          <span id="cust-gps-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span id="cust-gps-badge-text" class="text-[11px] font-bold tracking-wide">GPS Active</span>
+        </div>
+
+        <!-- Top Right Map Pin Mode Helper (if GPS denied or manual pin) -->
+        <div class="absolute top-3 right-3 z-[400] flex flex-col gap-1.5">
+          <button onclick="setMapTapTarget('pickup')" id="pin-mode-pickup"
+            class="bg-white text-[#111111] text-[10px] font-extrabold px-2.5 py-1.5 rounded-xl shadow border border-gray-200">
+            📍 Tap Map: Pickup
+          </button>
+          <button onclick="setMapTapTarget('drop')" id="pin-mode-drop"
+            class="bg-white text-[#111111] text-[10px] font-extrabold px-2.5 py-1.5 rounded-xl shadow border border-gray-200">
+            🏁 Tap Map: Drop
+          </button>
+        </div>
+
+        <!-- Prominent Floating "🎯 Locate Me (GPS)" Button -->
+        <button onclick="locateCustomerGPS(true)"
+          class="absolute bottom-5 right-3 z-[400] bg-[#111111] hover:bg-black text-[#FFD600] text-xs font-extrabold px-3.5 py-2.5 rounded-2xl shadow-xl border border-[#FFD600]/40 flex items-center gap-1.5 active:scale-95 transition">
+          <span>🎯</span>
+          <span data-i18n="locateMeBtn">Locate Me (GPS)</span>
+        </button>
+      </div>
+
+      <!-- Slide-Up Booking Card (rounded-t-3xl) -->
+      <div id="booking-panel" class="-mt-4 relative z-10 bg-white rounded-t-3xl px-4 pt-5 pb-6 shadow-[0_-8px_30px_rgba(0,0,0,0.08)]">
+        <div class="w-10 h-1.5 bg-gray-200 rounded-full mx-auto mb-4"></div>
+
+        <!-- Service Type Selector Cards: Bike Taxi vs Local Parcel -->
+        <div class="grid grid-cols-2 gap-3 mb-4">
+          <button id="service-bike-btn" onclick="selectServiceType('bike')"
+            class="p-3.5 rounded-2xl border-2 border-[#111111] bg-[#FFD600]/20 text-left transition relative overflow-hidden">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-2xl">🛵</span>
+              <span class="text-[10px] font-extrabold bg-[#111111] text-[#FFD600] px-2 py-0.5 rounded-full">2 MIN</span>
+            </div>
+            <div class="font-extrabold text-sm text-[#111111]" data-i18n="bikeTaxi">Bike Taxi</div>
+            <div class="text-[11px] text-gray-600 font-medium">Beat traffic fast</div>
+          </button>
+
+          <button id="service-parcel-btn" onclick="selectServiceType('parcel')"
+            class="p-3.5 rounded-2xl border-2 border-gray-200 bg-gray-50 text-left transition relative overflow-hidden">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-2xl">📦</span>
+              <span class="text-[10px] font-extrabold bg-gray-200 text-gray-700 px-2 py-0.5 rounded-full">EXPRESS</span>
+            </div>
+            <div class="font-extrabold text-sm text-[#111111]" data-i18n="localParcel">Local Parcel</div>
+            <div class="text-[11px] text-gray-600 font-medium">Doorstep delivery</div>
+          </button>
+        </div>
+
+        <!-- Location Search Inputs (Photon Komoot Autocomplete) -->
+        <div class="space-y-3 relative mb-4">
+          <!-- Pickup Input -->
+          <div class="relative">
+            <div class="flex items-center bg-gray-100 rounded-2xl border border-gray-200 focus-within:border-[#111111] focus-within:bg-white px-3 py-2.5">
+              <span class="w-3 h-3 rounded-full bg-emerald-500 mr-2.5 flex-shrink-0"></span>
+              <input type="text" id="pickup-input" oninput="searchLocationPhoton('pickup', this.value)"
+                placeholder="Pickup location (or tap GPS)"
+                class="w-full bg-transparent text-xs font-bold text-[#111111] focus:outline-none pr-2" />
+              <button type="button" onclick="locateCustomerGPS(true)" title="Use Live GPS"
+                class="flex-shrink-0 bg-[#FFD600] text-[#111111] text-[10px] font-extrabold px-2 py-1 rounded-lg">
+                🎯 GPS
+              </button>
+            </div>
+            <div id="pickup-suggestions" class="hidden absolute left-0 right-0 top-full mt-1 bg-white rounded-2xl shadow-xl border border-gray-200 z-50 max-h-48 overflow-y-auto"></div>
+          </div>
+
+          <!-- Drop Input -->
+          <div class="relative">
+            <div class="flex items-center bg-gray-100 rounded-2xl border border-gray-200 focus-within:border-[#111111] focus-within:bg-white px-3 py-2.5">
+              <span class="w-3 h-3 rounded-sm bg-[#111111] mr-2.5 flex-shrink-0"></span>
+              <input type="text" id="drop-input" oninput="searchLocationPhoton('drop', this.value)"
+                placeholder="Where to? Search drop address"
+                class="w-full bg-transparent text-xs font-bold text-[#111111] focus:outline-none" />
+              <button type="button" onclick="clearDropLocation()" id="clear-drop-btn" class="hidden text-gray-400 hover:text-black text-xs font-bold px-1">✕</button>
+            </div>
+            <div id="drop-suggestions" class="hidden absolute left-0 right-0 top-full mt-1 bg-white rounded-2xl shadow-xl border border-gray-200 z-50 max-h-48 overflow-y-auto"></div>
+          </div>
+        </div>
+
+        <!-- Parcel Extra Fields (Shown only when Local Parcel is selected) -->
+        <div id="parcel-details-box" class="hidden bg-amber-50/80 border border-amber-200 rounded-2xl p-3.5 mb-4 space-y-2.5 animate-slide-up">
+          <div class="text-xs font-extrabold text-[#111111] flex items-center gap-1.5">
+            <span>📦</span> <span data-i18n="parcelDetailsTitle">Receiver & Package Details</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <input type="text" id="parcel-receiver-name" placeholder="Receiver Name"
+              class="w-full px-3 py-2.5 rounded-xl bg-white border border-gray-200 text-xs font-semibold focus:outline-none focus:border-[#111111]" />
+            <input type="tel" id="parcel-receiver-phone" maxlength="10" inputmode="numeric" placeholder="Receiver Phone"
+              class="w-full px-3 py-2.5 rounded-xl bg-white border border-gray-200 text-xs font-semibold focus:outline-none focus:border-[#111111]" />
+          </div>
+          <select id="parcel-item-type"
+            class="w-full px-3 py-2.5 rounded-xl bg-white border border-gray-200 text-xs font-bold text-[#111111] focus:outline-none focus:border-[#111111]">
+            <option value="Documents / Keys">📄 Documents / Keys</option>
+            <option value="Food / Tiffin Box">🍱 Food / Tiffin Box</option>
+            <option value="Electronics / Gadgets">📱 Electronics / Gadgets</option>
+            <option value="Groceries / Essentials">🛍️ Groceries / Essentials</option>
+            <option value="Clothing / Gift Box">🎁 Clothing / Gift Box</option>
+          </select>
+        </div>
+
+        <!-- Live Distance & Fare Breakdown Card -->
+        <div id="fare-summary-card" class="hidden bg-[#111111] text-white rounded-2xl p-4 mb-4 animate-slide-up">
+          <div class="flex items-center justify-between border-b border-white/10 pb-3 mb-3">
+            <div>
+              <span class="text-[11px] text-gray-400 uppercase font-bold">Estimated Distance</span>
+              <div id="trip-distance-text" class="text-lg font-extrabold text-[#FFD600]">0.0 km</div>
+            </div>
+            <div class="text-right">
+              <span class="text-[11px] text-gray-400 uppercase font-bold">Total Fare</span>
+              <div class="flex items-center justify-end gap-2">
+                <span id="trip-original-fare" class="hidden text-xs text-gray-400 line-through">₹0</span>
+                <span id="trip-final-fare" class="text-2xl font-black text-white">₹15</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Promo Code Input (ZIP10 / QUICK10) -->
+          <div class="flex items-center gap-2 mb-3">
+            <input type="text" id="promo-code-input" placeholder="Promo code (e.g. ZIP10)"
+              class="flex-1 bg-white/10 border border-white/15 rounded-xl px-3 py-2 text-xs font-bold uppercase text-white placeholder-gray-400 focus:outline-none focus:border-[#FFD600]" />
+            <button type="button" onclick="applyPromoCode()"
+              class="bg-[#FFD600] text-[#111111] text-xs font-extrabold px-3.5 py-2 rounded-xl active:scale-95 transition">
+              <span data-i18n="applyBtn">Apply</span>
+            </button>
+          </div>
+          <p id="promo-status-msg" class="hidden text-[11px] font-bold text-emerald-400 mb-2"></p>
+
+          <!-- Payment Mode Selection -->
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" id="pay-cash-btn" onclick="selectPaymentMethod('Cash')"
+              class="py-2 px-3 rounded-xl text-xs font-extrabold bg-[#FFD600] text-[#111111] flex items-center justify-center gap-1.5">
+              💵 Cash
+            </button>
+            <button type="button" id="pay-upi-btn" onclick="selectPaymentMethod('Direct UPI to Rider')"
+              class="py-2 px-3 rounded-xl text-xs font-extrabold bg-white/10 text-gray-200 flex items-center justify-center gap-1.5">
+              📲 Direct UPI to Rider
+            </button>
+          </div>
+        </div>
+
+        <!-- Confirm Booking CTA -->
+        <button id="confirm-booking-btn" onclick="handleConfirmBooking()"
+          class="w-full py-4 rounded-2xl bg-[#FFD600] hover:bg-[#eab308] text-[#111111] font-black text-base border-2 border-[#111111] shadow-xl active:scale-[0.98] transition flex items-center justify-center gap-2">
+          <span data-i18n="confirmBookingBtn">Confirm Booking</span>
+          <span>⚡</span>
+        </button>
+      </div>
+
+      <!-- SEARCHING FOR NEARBY RIDER RADAR OVERLAY CARD (12 KM RADIUS) -->
+      <div id="searching-rider-panel" class="hidden -mt-4 relative z-20 bg-white rounded-t-3xl px-5 pt-6 pb-8 shadow-2xl text-center animate-slide-up">
+        <div class="relative w-40 h-40 mx-auto flex items-center justify-center mb-4">
+          <div class="radar-wave"></div>
+          <div class="radar-wave"></div>
+          <div class="radar-wave"></div>
+          <div class="w-16 h-16 rounded-full bg-[#111111] text-[#FFD600] flex items-center justify-center text-3xl shadow-xl z-10 border-4 border-[#FFD600]">
+            🛵
+          </div>
+        </div>
+
+        <h3 id="searching-title" class="text-lg font-extrabold text-[#111111]" data-i18n="searchingRiderTitle">
+          Searching for nearby Rider within 12 km...
+        </h3>
+        <p id="searching-subtitle" class="text-xs text-gray-500 font-medium mt-1">
+          Broadcasting your request to verified ZipGo partners near you
+        </p>
+
+        <!-- Timeout Retry Banner (20 seconds) -->
+        <div id="no-rider-timeout-box" class="hidden mt-4 bg-red-50 border border-red-200 rounded-2xl p-4">
+          <p class="text-sm font-extrabold text-red-700" data-i18n="noRiders12Km">No riders available within 12 km right now</p>
+          <p class="text-xs text-red-600 mt-1">All nearby riders are currently busy. You can retry searching or cancel.</p>
+          <button onclick="retryRiderSearch()"
+            class="mt-3 bg-[#111111] text-[#FFD600] text-xs font-extrabold px-4 py-2.5 rounded-xl">
+            🔄 Search Again
+          </button>
+        </div>
+
+        <button onclick="openCancelReasonModal()"
+          class="mt-5 w-full py-3 rounded-2xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-extrabold transition">
+          <span data-i18n="cancelRequestBtn">Cancel Request</span>
+        </button>
+      </div>
+
+      <!-- ACTIVE RIDE CARD (Accepted / In-Progress) -->
+      <div id="active-ride-panel" class="hidden -mt-4 relative z-20 bg-white rounded-t-3xl px-5 pt-5 pb-8 shadow-2xl animate-slide-up">
+        <!-- Status Pill + Safety / SOS Button -->
+        <div class="flex items-center justify-between mb-4">
+          <span id="active-ride-status-badge" class="bg-emerald-100 text-emerald-800 text-xs font-extrabold px-3 py-1.5 rounded-full uppercase tracking-wide">
+            Rider On The Way
+          </span>
+          <button onclick="openSafetySOSModal()"
+            class="bg-red-600 hover:bg-red-700 text-white text-xs font-extrabold px-3.5 py-1.5 rounded-full shadow-md flex items-center gap-1 animate-pulse">
+            🚨 <span>Safety / SOS</span>
+          </button>
+        </div>
+
+        <!-- 4-Digit Ride Start OTP Banner -->
+        <div id="customer-ride-otp-card" class="bg-[#FFD600] border-2 border-[#111111] rounded-2xl p-3.5 mb-4 flex items-center justify-between">
+          <div>
+            <div class="text-[11px] font-extrabold text-[#111111] uppercase">4-Digit Ride Start OTP</div>
+            <div class="text-xs font-semibold text-[#111111]/80">Share with Rider to start trip</div>
+          </div>
+          <div id="customer-ride-start-otp" class="bg-[#111111] text-[#FFD600] text-2xl font-black px-4 py-1.5 rounded-xl tracking-widest">
+            0000
+          </div>
+        </div>
+
+        <!-- Rider Info Card -->
+        <div class="bg-gray-50 border border-gray-200 rounded-2xl p-4 mb-4 flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-2xl bg-[#111111] text-[#FFD600] flex items-center justify-center text-2xl font-black">
+              🏍️
+            </div>
+            <div>
+              <div id="active-rider-name" class="font-extrabold text-sm text-[#111111]">ZipGo Partner</div>
+              <div id="active-rider-bike" class="text-xs font-bold text-gray-500 uppercase mt-0.5">UP 32 ZG 0001</div>
+              <div id="active-rider-phone" class="text-xs font-semibold text-gray-600 mt-0.5">+91 9000000000</div>
+            </div>
+          </div>
+          <div class="text-right">
+            <div class="text-[11px] text-gray-400 font-bold">Total Fare</div>
+            <div id="active-ride-fare" class="text-xl font-black text-[#111111]">₹0</div>
+            <div id="active-ride-payment" class="text-[10px] font-bold text-emerald-700">Cash</div>
+          </div>
+        </div>
+
+        <!-- Route Summary -->
+        <div class="space-y-2 text-xs bg-gray-50 p-3.5 rounded-2xl border border-gray-200 mb-4">
+          <div class="flex items-start gap-2">
+            <span class="text-emerald-600 font-bold">●</span>
+            <span id="active-ride-pickup" class="font-semibold text-gray-700 line-clamp-1">Pickup</span>
+          </div>
+          <div class="flex items-start gap-2">
+            <span class="text-black font-bold">■</span>
+            <span id="active-ride-drop" class="font-semibold text-gray-700 line-clamp-1">Drop</span>
+          </div>
+        </div>
+
+        <!-- Cancel Ride Button (Only before ride starts) -->
+        <button id="active-ride-cancel-btn" onclick="openCancelReasonModal()"
+          class="w-full py-3 rounded-2xl bg-red-50 hover:bg-red-100 text-red-600 text-xs font-extrabold border border-red-200 transition">
+          Cancel Ride
+        </button>
+      </div>
+    </div>
+
+    <!-- TAB 2: TRAVEL (BIKE TAXI & RIDE HISTORY) -->
+    <div id="cust-tab-travel" class="hidden px-4 pt-5 pb-6 space-y-4">
+      <div class="bg-[#111111] text-white rounded-3xl p-5 flex items-center justify-between">
+        <div>
+          <h2 class="text-lg font-extrabold" data-i18n="travelHistoryTitle">Bike Taxi & Ride History</h2>
+          <p class="text-xs text-gray-400 mt-0.5">Your recent ZipGo trips & receipts</p>
+        </div>
+        <button onclick="switchCustomerTab('home'); selectServiceType('bike');"
+          class="bg-[#FFD600] text-[#111111] text-xs font-extrabold px-3.5 py-2.5 rounded-xl">
+          + Book Bike
+        </button>
+      </div>
+
+      <div id="customer-rides-list" class="space-y-3">
+        <!-- Populated dynamically -->
+      </div>
+    </div>
+
+    <!-- TAB 3: PARCEL (LOCAL PARCEL DELIVERY & TRACKING) -->
+    <div id="cust-tab-parcel" class="hidden px-4 pt-5 pb-6 space-y-4">
+      <div class="bg-[#FFD600] text-[#111111] rounded-3xl p-5 flex items-center justify-between border-2 border-[#111111]">
+        <div>
+          <h2 class="text-lg font-extrabold" data-i18n="parcelDeliveryTitle">Local Parcel Express</h2>
+          <p class="text-xs font-semibold text-[#111111]/80 mt-0.5">Send documents, food & packages fast</p>
+        </div>
+        <button onclick="switchCustomerTab('home'); selectServiceType('parcel');"
+          class="bg-[#111111] text-[#FFD600] text-xs font-extrabold px-3.5 py-2.5 rounded-xl">
+          + Send Parcel
+        </button>
+      </div>
+
+      <div id="customer-parcels-list" class="space-y-3">
+        <!-- Populated dynamically -->
+      </div>
+    </div>
+
+    <!-- TAB 4: PROFILE (USER DETAILS, SAVED ADDRESSES, LANGUAGE, LOGOUT) -->
+    <div id="cust-tab-profile" class="hidden px-4 pt-5 pb-6 space-y-4">
+      <div class="bg-[#111111] text-white rounded-3xl p-5 flex items-center gap-4">
+        <div class="w-16 h-16 rounded-2xl bg-[#FFD600] text-[#111111] flex items-center justify-center text-2xl font-black">
+          <span id="profile-avatar-initial">Z</span>
+        </div>
+        <div>
+          <h2 id="profile-user-name" class="text-lg font-extrabold">User Name</h2>
+          <p id="profile-user-phone" class="text-xs text-[#FFD600] font-bold mt-0.5">+91 0000000000</p>
+          <span class="inline-block mt-1.5 text-[10px] font-bold bg-white/10 px-2.5 py-0.5 rounded-full text-gray-300">Verified ZipGo Member</span>
+        </div>
+      </div>
+
+      <!-- Saved Addresses Quick Selector -->
+      <div class="bg-white rounded-3xl p-4 border border-gray-200 space-y-3">
+        <h3 class="text-xs font-extrabold text-gray-500 uppercase tracking-wider">Saved Quick Locations</h3>
+        <div class="flex items-center justify-between p-3 bg-gray-50 rounded-2xl">
+          <div class="flex items-center gap-2.5">
+            <span class="text-lg">🏠</span>
+            <div>
+              <div class="text-xs font-extrabold text-[#111111]">Home</div>
+              <div class="text-[11px] text-gray-500">Gomti Nagar, Lucknow, Uttar Pradesh</div>
+            </div>
+          </div>
+          <button onclick="useSavedLocation('Gomti Nagar, Lucknow, Uttar Pradesh', 26.8467, 80.9462)"
+            class="text-xs font-extrabold bg-[#FFD600] text-[#111111] px-3 py-1.5 rounded-xl">Set Drop</button>
+        </div>
+        <div class="flex items-center justify-between p-3 bg-gray-50 rounded-2xl">
+          <div class="flex items-center gap-2.5">
+            <span class="text-lg">🏢</span>
+            <div>
+              <div class="text-xs font-extrabold text-[#111111]">Work / Station</div>
+              <div class="text-[11px] text-gray-500">Hazratganj, Lucknow, Uttar Pradesh</div>
+            </div>
+          </div>
+          <button onclick="useSavedLocation('Hazratganj, Lucknow, Uttar Pradesh', 26.8500, 80.9499)"
+            class="text-xs font-extrabold bg-[#FFD600] text-[#111111] px-3 py-1.5 rounded-xl">Set Drop</button>
+        </div>
+      </div>
+
+      <!-- Language Preference Card -->
+      <div class="bg-white rounded-3xl p-4 border border-gray-200 flex items-center justify-between">
+        <div>
+          <div class="text-xs font-extrabold text-[#111111]">App Language (🌐)</div>
+          <div class="text-[11px] text-gray-500">Switch between 8 Indian languages</div>
+        </div>
+        <select onchange="changeLanguage(this.value)" id="profile-lang-select"
+          class="bg-gray-100 text-[#111111] text-xs font-extrabold px-3 py-2 rounded-xl border border-gray-200">
+          <option value="en">English</option>
+          <option value="hi">हिन्दी (Hindi)</option>
+          <option value="ur">اردو (Urdu)</option>
+          <option value="pa">ਪੰਜਾਬੀ (Punjabi)</option>
+          <option value="bn">বাংলা (Bengali)</option>
+          <option value="ta">தமிழ் (Tamil)</option>
+          <option value="te">తెలుగు (Telugu)</option>
+          <option value="mr">मराठी (Marathi)</option>
+        </select>
+      </div>
+
+      <!-- Logout Button -->
+      <button onclick="logoutUser()"
+        class="w-full py-3.5 rounded-2xl bg-red-600 hover:bg-red-700 text-white font-extrabold text-sm shadow-lg active:scale-[0.98] transition">
+        🚪 <span data-i18n="logoutBtn">Logout</span>
+      </button>
+    </div>
+
+    <!-- FIXED BOTTOM NAVIGATION BAR (4 Tabs) -->
+    <nav class="fixed bottom-0 left-0 right-0 max-w-[480px] mx-auto bg-[#111111] text-white border-t border-white/10 px-2 py-2 grid grid-cols-4 z-50">
+      <button onclick="switchCustomerTab('home')" id="nav-btn-home"
+        class="flex flex-col items-center justify-center py-1 rounded-xl text-[#FFD600] font-extrabold transition">
+        <span class="text-lg leading-none">🏠</span>
+        <span class="text-[10px] mt-1" data-i18n="navHome">Home</span>
+      </button>
+      <button onclick="switchCustomerTab('travel')" id="nav-btn-travel"
+        class="flex flex-col items-center justify-center py-1 rounded-xl text-gray-400 hover:text-white font-bold transition">
+        <span class="text-lg leading-none">🛵</span>
+        <span class="text-[10px] mt-1" data-i18n="navTravel">Travel</span>
+      </button>
+      <button onclick="switchCustomerTab('parcel')" id="nav-btn-parcel"
+        class="flex flex-col items-center justify-center py-1 rounded-xl text-gray-400 hover:text-white font-bold transition">
+        <span class="text-lg leading-none">📦</span>
+        <span class="text-[10px] mt-1" data-i18n="navParcel">Parcel</span>
+      </button>
+      <button onclick="switchCustomerTab('profile')" id="nav-btn-profile"
+        class="flex flex-col items-center justify-center py-1 rounded-xl text-gray-400 hover:text-white font-bold transition">
+        <span class="text-lg leading-none">👤</span>
+        <span class="text-[10px] mt-1" data-i18n="navProfile">Profile</span>
+      </button>
+    </nav>
+  </main>
+
+  <!-- ==================== 4. RIDER MODE DASHBOARD ==================== -->
+  <main id="rider-app" class="hidden pb-12">
+    <!-- Top Rider Wallet & Online/Offline Bar -->
+    <div class="bg-[#111111] text-white px-4 pt-4 pb-5 rounded-b-3xl shadow-lg">
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <div class="text-xs text-gray-400 font-semibold">Partner: <span id="rider-display-name" class="text-white font-bold">Rider</span></div>
+          <div id="rider-display-bike" class="text-[11px] font-extrabold text-[#FFD600] uppercase mt-0.5">UP 32 AB 1234</div>
+        </div>
+
+        <!-- Online / Offline Duty Toggle -->
+        <button id="rider-duty-toggle" onclick="toggleRiderOnlineStatus()"
+          class="px-4 py-2 rounded-full text-xs font-black uppercase tracking-wider bg-gray-700 text-gray-200 flex items-center gap-2 transition shadow">
+          <span id="rider-duty-dot" class="w-2.5 h-2.5 rounded-full bg-gray-400"></span>
+          <span id="rider-duty-text">OFFLINE</span>
+        </button>
+      </div>
+
+      <!-- Prepaid Wallet Card -->
+      <div class="bg-[#1E1E22] border border-white/10 rounded-2xl p-4 flex items-center justify-between">
+        <div>
+          <span class="text-[11px] text-gray-400 font-bold uppercase">Prepaid Wallet Balance</span>
+          <div class="text-2xl font-black text-[#FFD600] mt-0.5">₹<span id="rider-wallet-balance">50.00</span></div>
+          <span class="text-[10px] text-gray-400">Min ₹10 required to go Online</span>
+        </div>
+        <button onclick="openWalletRechargeModal()"
+          class="bg-[#FFD600] hover:bg-[#eab308] text-[#111111] text-xs font-extrabold px-3.5 py-2.5 rounded-xl shadow active:scale-95 transition">
+          + Recharge Wallet via UPI
+        </button>
+      </div>
+    </div>
+
+    <!-- Continuous Rider GPS Map & Location Bar -->
+    <div class="px-4 mt-4">
+      <div class="bg-white rounded-3xl overflow-hidden border border-gray-200 shadow-sm">
+        <div class="p-3 bg-gray-50 border-b border-gray-200 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping flex-shrink-0"></span>
+            <span id="rider-gps-coords-badge" class="text-[11px] font-extrabold text-[#111111] truncate">
+              GPS: Locating...
+            </span>
+          </div>
+          <button onclick="refreshRiderGPS(true)"
+            class="flex-shrink-0 bg-[#111111] text-[#FFD600] text-[11px] font-extrabold px-3 py-1.5 rounded-xl active:scale-95 transition">
+            📍 Refresh My GPS Location
+          </button>
+        </div>
+        <div id="rider-map"></div>
+        <div class="px-3 py-2 bg-amber-50 text-[11px] font-semibold text-amber-900 flex items-center justify-between">
+          <span>💡 Tap anywhere on map to simulate/set Rider GPS pin</span>
+          <span class="font-extrabold">Radius: 12 KM</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Rider Active Order Workspace (When Rider has accepted an order) -->
+    <div id="rider-active-order-section" class="hidden px-4 mt-4 animate-slide-up">
+      <div class="bg-[#111111] text-white rounded-3xl p-5 border-2 border-[#FFD600] shadow-xl">
+        <div class="flex items-center justify-between mb-3">
+          <span class="bg-[#FFD600] text-[#111111] text-xs font-black px-3 py-1 rounded-full uppercase">
+            Active Trip
+          </span>
+          <span id="rider-active-fare" class="text-xl font-black text-[#FFD600]">₹0</span>
+        </div>
+
+        <div class="space-y-2 text-xs bg-white/5 p-3.5 rounded-2xl mb-4">
+          <div><span class="text-gray-400">Customer:</span> <strong id="rider-active-cust-name">Customer</strong> (<span id="rider-active-cust-phone"></span>)</div>
+          <div><span class="text-emerald-400 font-bold">● Pickup:</span> <span id="rider-active-pickup"></span></div>
+          <div><span class="text-[#FFD600] font-bold">■ Drop:</span> <span id="rider-active-drop"></span></div>
+          <div id="rider-active-parcel-info" class="hidden text-amber-300 font-semibold pt-1 border-t border-white/10"></div>
+        </div>
+
+        <!-- Step 1: Enter Customer's 4-Digit Ride Start OTP -->
+        <div id="rider-otp-verify-step" class="bg-white text-[#111111] rounded-2xl p-4">
+          <label class="block text-xs font-extrabold uppercase mb-1.5">Enter Customer's 4-Digit Ride Start OTP</label>
+          <div class="flex gap-2">
+            <input type="tel" id="rider-start-otp-input" maxlength="4" inputmode="numeric" placeholder="0000"
+              class="w-full px-3 py-2.5 rounded-xl bg-gray-100 border-2 border-[#111111] text-center text-lg font-black tracking-widest focus:outline-none" />
+            <button onclick="riderVerifyStartOTP()"
+              class="bg-[#FFD600] text-[#111111] font-extrabold text-xs px-4 py-2.5 rounded-xl border-2 border-[#111111] whitespace-nowrap">
+              Start Ride →
+            </button>
+          </div>
+        </div>
+
+        <!-- Step 2: Complete Ride (Shown after OTP verified) -->
+        <div id="rider-complete-step" class="hidden">
+          <button onclick="riderCompleteOrder()"
+            class="w-full py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-black text-sm shadow-lg active:scale-95 transition">
+            ✅ Complete Ride & Collect ₹<span id="rider-collect-cash-amount">0</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Nearby Pending Orders Feed (STRICTLY <= 12 KM Radius) -->
+    <div class="px-4 mt-5">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-sm font-extrabold text-[#111111]">Nearby Orders (Within 12 KM)</h3>
+        <span id="rider-orders-count" class="text-xs font-bold bg-[#111111] text-[#FFD600] px-2.5 py-0.5 rounded-full">0 Found</span>
+      </div>
+
+      <div id="rider-pending-orders-list" class="space-y-3">
+        <!-- Populated dynamically with orders <= 12 km -->
+      </div>
+
+      <!-- Rider Logout Button -->
+      <button onclick="logoutUser()"
+        class="mt-8 w-full py-3 rounded-2xl bg-gray-200 hover:bg-gray-300 text-gray-800 text-xs font-extrabold transition">
+        🚪 Logout Rider Account
+      </button>
+    </div>
+  </main>
+
+  <!-- ==================== 5. HIDDEN OWNER ADMIN PANEL (?admin=subhnn) ==================== -->
+  <section id="admin-portal" class="hidden min-h-screen bg-[#0D0D0F] text-white px-4 py-6">
+    <!-- Admin Login Gate (Requires Phone 7055408824 + Master Password 248899) -->
+    <div id="admin-login-gate" class="max-w-md mx-auto bg-[#18181C] border border-white/15 rounded-3xl p-6 mt-8 shadow-2xl">
+      <div class="text-center mb-6">
+        <div class="w-14 h-14 rounded-2xl bg-[#FFD600] text-[#111111] font-black text-2xl flex items-center justify-center mx-auto mb-3">
+          🛡️
+        </div>
+        <h2 class="text-xl font-extrabold">ZipGo Owner Command Center</h2>
+        <p class="text-xs text-gray-400 mt-1">Restricted Executive Access Only</p>
+      </div>
+
+      <div class="space-y-4">
+        <div>
+          <label class="block text-xs font-bold text-gray-400 uppercase mb-1">Owner Phone Number</label>
+          <input type="tel" id="admin-phone-input" maxlength="10" placeholder="Enter Owner Phone"
+            class="w-full px-4 py-3 rounded-2xl bg-black/50 border border-white/15 text-sm font-bold text-white focus:outline-none focus:border-[#FFD600]" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-gray-400 uppercase mb-1">6-Digit Master Password</label>
+          <input type="password" id="admin-pass-input" maxlength="6" inputmode="numeric" placeholder="••••••"
+            class="w-full px-4 py-3 rounded-2xl bg-black/50 border border-white/15 text-sm font-bold tracking-widest text-white focus:outline-none focus:border-[#FFD600]" />
+        </div>
+        <button onclick="verifyAdminAccess()"
+          class="w-full py-3.5 rounded-2xl bg-[#FFD600] text-[#111111] font-black text-sm shadow-lg active:scale-95 transition">
+          Unlock Owner Dashboard
+        </button>
+        <button onclick="exitAdminMode()"
+          class="w-full py-2.5 text-xs text-gray-400 hover:text-white font-semibold">
+          ← Return to ZipGo App
+        </button>
+      </div>
+    </div>
+
+    <!-- Admin Dashboard (Unlocked) -->
+    <div id="admin-dashboard-content" class="hidden space-y-5 pb-12">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-lg font-extrabold text-[#FFD600]">ZipGo Owner Dashboard</h2>
+          <p class="text-xs text-gray-400">Live Platform Earnings & Fleet Control</p>
+        </div>
+        <button onclick="exitAdminMode()" class="bg-white/10 text-xs font-bold px-3 py-2 rounded-xl">Exit Admin</button>
+      </div>
+
+      <!-- KPI Cards -->
+      <div class="grid grid-cols-2 gap-3">
+        <div class="bg-[#18181C] border border-white/10 rounded-2xl p-4">
+          <div class="text-[11px] text-gray-400 font-bold uppercase">Completed Rides</div>
+          <div id="admin-total-rides" class="text-2xl font-black text-white mt-1">0</div>
+        </div>
+        <div class="bg-[#18181C] border border-[#FFD600]/40 rounded-2xl p-4">
+          <div class="text-[11px] text-gray-400 font-bold uppercase">Available Commission</div>
+          <div class="text-2xl font-black text-[#FFD600] mt-1">₹<span id="admin-available-balance">0.00</span></div>
+        </div>
+      </div>
+
+      <!-- Instant Withdraw Button -->
+      <button onclick="openWithdrawModal()"
+        class="w-full py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-black font-black text-sm shadow-lg flex items-center justify-center gap-2 active:scale-95 transition">
+        🏦 Withdraw Money (UPI / Bank Transfer)
+      </button>
+
+      <!-- Withdrawal History -->
+      <div class="bg-[#18181C] border border-white/10 rounded-3xl p-4">
+        <h3 class="text-xs font-extrabold uppercase text-gray-400 mb-3">Withdrawal History</h3>
+        <div id="admin-withdrawal-history" class="space-y-2 text-xs">
+          <p class="text-gray-500">No withdrawals initiated yet.</p>
+        </div>
+      </div>
+
+      <!-- Registered Riders List (+₹100 / +₹200 Top-up) -->
+      <div class="bg-[#18181C] border border-white/10 rounded-3xl p-4">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-xs font-extrabold uppercase text-gray-400">Registered Riders (Supabase)</h3>
+          <button onclick="loadAdminData()" class="text-[11px] text-[#FFD600] font-bold">↻ Refresh</button>
+        </div>
+        <div id="admin-riders-list" class="space-y-2.5">
+          <!-- Populated from Supabase riders table -->
+        </div>
+      </div>
+
+      <!-- All Orders List -->
+      <div class="bg-[#18181C] border border-white/10 rounded-3xl p-4">
+        <h3 class="text-xs font-extrabold uppercase text-gray-400 mb-3">All Platform Orders (Supabase)</h3>
+        <div id="admin-orders-list" class="space-y-2.5 max-h-80 overflow-y-auto">
+          <!-- Populated from Supabase orders table -->
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== MODALS & POPUPS ==================== -->
+
+  <!-- 1. HELP / SUPPORT MODAL (24/7 AI Assistant + WhatsApp Only + Email) -->
+  <div id="support-modal" class="hidden fixed inset-0 z-[5000] bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
+    <div class="bg-white w-full max-w-[450px] rounded-3xl overflow-hidden shadow-2xl animate-slide-up">
+      <div class="bg-[#111111] text-white px-5 py-4 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="text-xl">🤖</span>
+          <div>
+            <h3 class="font-extrabold text-sm">24/7 ZipGo Support & AI Assistant</h3>
+            <p class="text-[10px] text-[#FFD600] font-semibold">WhatsApp Support Only (No Phone Calls)</p>
+          </div>
+        </div>
+        <button onclick="closeModal('support-modal')" class="w-8 h-8 rounded-full bg-white/10 text-white font-bold">✕</button>
+      </div>
+
+      <div class="p-4 space-y-4">
+        <!-- AI Chat Window -->
+        <div id="ai-chat-messages" class="h-44 overflow-y-auto bg-gray-50 border border-gray-200 rounded-2xl p-3 space-y-2.5 text-xs">
+          <div class="bg-[#111111] text-white p-3 rounded-2xl rounded-tl-none max-w-[85%]" id="ai-welcome-msg">
+            Hello! I am your 24/7 ZipGo AI Assistant. How can I help you with your Bike Taxi or Local Parcel today?
+          </div>
+        </div>
+
+        <!-- Quick Suggestion Chips -->
+        <div class="flex flex-wrap gap-1.5">
+          <button onclick="askZipGoAI('fare')" class="text-[11px] font-bold bg-gray-100 hover:bg-[#FFD600] px-2.5 py-1.5 rounded-xl transition">💰 Fare & Promo</button>
+          <button onclick="askZipGoAI('parcel')" class="text-[11px] font-bold bg-gray-100 hover:bg-[#FFD600] px-2.5 py-1.5 rounded-xl transition">📦 Parcel Rules</button>
+          <button onclick="askZipGoAI('rider')" class="text-[11px] font-bold bg-gray-100 hover:bg-[#FFD600] px-2.5 py-1.5 rounded-xl transition">🏍️ Rider Wallet</button>
+          <button onclick="askZipGoAI('safety')" class="text-[11px] font-bold bg-gray-100 hover:bg-[#FFD600] px-2.5 py-1.5 rounded-xl transition">🛡️ Ride OTP & Safety</button>
+        </div>
+
+        <!-- Custom Question Input -->
+        <div class="flex gap-2">
+          <input type="text" id="ai-chat-input" placeholder="Ask ZipGo AI anything..."
+            class="flex-1 bg-gray-100 border border-gray-200 rounded-xl px-3 py-2.5 text-xs font-semibold focus:outline-none focus:border-[#111111]" />
+          <button onclick="sendCustomAIChat()" class="bg-[#111111] text-[#FFD600] text-xs font-extrabold px-4 rounded-xl">Send</button>
+        </div>
+
+        <!-- WhatsApp Support Only Button (NO tel: links anywhere) -->
+        <div class="pt-2 border-t border-gray-200 space-y-2">
+          <a href="https://wa.me/917055408824?text=Hi%20ZipGo%20Support,%20I%20need%20help" target="_blank" rel="noopener noreferrer"
+            class="w-full py-3 rounded-2xl bg-[#25D366] hover:bg-[#20bd5a] text-white font-extrabold text-xs flex items-center justify-center gap-2 shadow-md">
+            <span>💬</span>
+            <span>Chat on WhatsApp</span>
+          </a>
+          <p class="text-center text-[11px] font-extrabold text-gray-700">WhatsApp Support Only (No Phone Calls)</p>
+          <div class="text-center text-xs text-gray-500">
+            Support Email: <a href="mailto:mrfreehot84@gmail.com" class="font-bold text-[#111111] underline">mrfreehot84@gmail.com</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. RIDER WALLET RECHARGE VIA UPI MODAL -->
+  <div id="wallet-recharge-modal" class="hidden fixed inset-0 z-[5000] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-[420px] rounded-3xl p-5 shadow-2xl animate-slide-up">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="font-extrabold text-base text-[#111111]">Recharge Rider Wallet via UPI</h3>
+        <button onclick="closeModal('wallet-recharge-modal')" class="w-8 h-8 rounded-full bg-gray-100 font-bold">✕</button>
+      </div>
+      <div class="bg-[#FFD600] border-2 border-[#111111] rounded-2xl p-4 text-center mb-4">
+        <p class="text-xs font-bold text-[#111111]">Pay via PhonePe / GPay / Paytm / UPI ID:</p>
+        <div class="text-2xl font-black text-[#111111] tracking-wider my-1 select-all">7055408824</div>
+        <p class="text-[11px] font-semibold text-[#111111]/80">Minimum recharge: ₹50 | Instant wallet credit</p>
+      </div>
+      <p class="text-xs text-gray-600 mb-4 leading-relaxed">
+        After completing the UPI payment to <strong>7055408824</strong>, send your payment screenshot on WhatsApp <strong>+91 7055408824</strong> to get balance added immediately.
+      </p>
+      <a href="https://wa.me/917055408824?text=Hi%20ZipGo,%20I%20have%20paid%20for%20Rider%20Wallet%20Recharge.%20Here%20is%20my%20screenshot:" target="_blank" rel="noopener noreferrer"
+        class="w-full py-3.5 rounded-2xl bg-[#25D366] text-white font-extrabold text-xs flex items-center justify-center gap-2 shadow">
+        📲 Send Screenshot on WhatsApp (+91 7055408824)
+      </a>
+    </div>
+  </div>
+
+  <!-- 3. CANCELLATION REASON MODAL -->
+  <div id="cancel-reason-modal" class="hidden fixed inset-0 z-[5000] bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
+    <div class="bg-white w-full max-w-[420px] rounded-3xl p-5 shadow-2xl animate-slide-up">
+      <h3 class="font-extrabold text-base text-[#111111] mb-1">Why do you want to cancel?</h3>
+      <p class="text-xs text-gray-500 mb-4">Please select a reason before cancelling your order</p>
+      <div class="space-y-2 mb-4" id="cancel-reasons-list">
+        <label class="flex items-center gap-3 p-3 rounded-2xl border border-gray-200 cursor-pointer hover:bg-gray-50">
+          <input type="radio" name="cancel_reason" value="Rider is too far" checked class="accent-[#111111]" />
+          <span class="text-xs font-bold text-[#111111]">Rider is too far</span>
+        </label>
+        <label class="flex items-center gap-3 p-3 rounded-2xl border border-gray-200 cursor-pointer hover:bg-gray-50">
+          <input type="radio" name="cancel_reason" value="Changed my mind" class="accent-[#111111]" />
+          <span class="text-xs font-bold text-[#111111]">Changed my mind</span>
+        </label>
+        <label class="flex items-center gap-3 p-3 rounded-2xl border border-gray-200 cursor-pointer hover:bg-gray-50">
+          <input type="radio" name="cancel_reason" value="Booked by mistake" class="accent-[#111111]" />
+          <span class="text-xs font-bold text-[#111111]">Booked by mistake</span>
+        </label>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <button onclick="closeModal('cancel-reason-modal')" class="py-3 rounded-2xl bg-gray-100 text-xs font-extrabold">Keep Ride</button>
+        <button onclick="confirmOrderCancellation()" class="py-3 rounded-2xl bg-red-600 text-white text-xs font-extrabold">Confirm Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. SAFETY / SOS MODAL -->
+  <div id="sos-modal" class="hidden fixed inset-0 z-[5000] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-[420px] rounded-3xl p-5 shadow-2xl animate-slide-up border-2 border-red-600">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="font-black text-base text-red-600 flex items-center gap-1.5">🚨 Emergency & Ride Safety</h3>
+        <button onclick="closeModal('sos-modal')" class="w-8 h-8 rounded-full bg-gray-100 font-bold">✕</button>
+      </div>
+      <p class="text-xs text-gray-600 mb-4">Share your live trip details, rider bike number, and GPS coordinates immediately with trusted contacts or emergency services.</p>
+      <div class="space-y-2.5">
+        <button onclick="shareLiveRideWhatsApp()"
+          class="w-full py-3.5 rounded-2xl bg-[#25D366] text-white font-extrabold text-xs flex items-center justify-center gap-2 shadow">
+          📲 Share Live Ride Details on WhatsApp
+        </button>
+        <a href="tel:112"
+          class="w-full py-3.5 rounded-2xl bg-red-600 text-white font-extrabold text-xs flex items-center justify-center gap-2 shadow">
+          🚓 National Emergency Helpline (112)
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. POST-RIDE STAR RATING POPUP -->
+  <div id="rating-modal" class="hidden fixed inset-0 z-[5000] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-[420px] rounded-3xl p-6 text-center shadow-2xl animate-slide-up">
+      <div class="w-14 h-14 rounded-2xl bg-[#FFD600] text-[#111111] text-3xl flex items-center justify-center mx-auto mb-3">⭐</div>
+      <h3 class="font-extrabold text-lg text-[#111111]">Ride Completed!</h3>
+      <p class="text-xs text-gray-500 mt-1 mb-4">How was your experience with your ZipGo Rider?</p>
+
+      <div class="flex justify-center gap-2 mb-4" id="star-rating-buttons">
+        <button onclick="setRideStarRating(1)" class="star-btn text-3xl text-[#FFD600]">★</button>
+        <button onclick="setRideStarRating(2)" class="star-btn text-3xl text-[#FFD600]">★</button>
+        <button onclick="setRideStarRating(3)" class="star-btn text-3xl text-[#FFD600]">★</button>
+        <button onclick="setRideStarRating(4)" class="star-btn text-3xl text-[#FFD600]">★</button>
+        <button onclick="setRideStarRating(5)" class="star-btn text-3xl text-[#FFD600]">★</button>
+      </div>
+
+      <div class="flex flex-wrap justify-center gap-1.5 mb-5">
+        <button onclick="toggleFeedbackTag(this)" class="px-3 py-1.5 rounded-full text-xs font-bold border border-gray-300 bg-gray-50">⚡ Fast Pickup</button>
+        <button onclick="toggleFeedbackTag(this)" class="px-3 py-1.5 rounded-full text-xs font-bold border border-gray-300 bg-gray-50">🪖 Helmet Provided</button>
+        <button onclick="toggleFeedbackTag(this)" class="px-3 py-1.5 rounded-full text-xs font-bold border border-gray-300 bg-gray-50">😊 Polite Rider</button>
+        <button onclick="toggleFeedbackTag(this)" class="px-3 py-1.5 rounded-full text-xs font-bold border border-gray-300 bg-gray-50">🛵 Safe Driving</button>
+      </div>
+
+      <button onclick="submitRideRating()"
+        class="w-full py-3.5 rounded-2xl bg-[#111111] text-[#FFD600] font-extrabold text-sm">
+        Submit Feedback
+      </button>
+    </div>
+  </div>
+
+  <!-- 6. ADMIN WITHDRAW MONEY MODAL -->
+  <div id="admin-withdraw-modal" class="hidden fixed inset-0 z-[6000] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#18181C] text-white border border-white/15 w-full max-w-[430px] rounded-3xl p-5 shadow-2xl animate-slide-up">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="font-extrabold text-base text-[#FFD600]">Instant Payout Withdrawal</h3>
+        <button onclick="closeModal('admin-withdraw-modal')" class="w-8 h-8 rounded-full bg-white/10 font-bold">✕</button>
+      </div>
+
+      <div class="mb-3">
+        <label class="block text-xs text-gray-400 font-bold mb-1">Amount to Withdraw (Available: ₹<span id="modal-avail-bal">0</span>)</label>
+        <input type="number" id="withdraw-amount-input" placeholder="Enter amount in ₹"
+          class="w-full px-4 py-3 rounded-2xl bg-black/50 border border-white/15 text-base font-black text-[#FFD600] focus:outline-none" />
+      </div>
+
+      <!-- Payout Method Tabs -->
+      <div class="grid grid-cols-2 gap-2 mb-4">
+        <button id="payout-tab-upi" onclick="switchPayoutMethod('upi')"
+          class="py-2.5 rounded-xl text-xs font-extrabold bg-[#FFD600] text-[#111111]">
+          📲 UPI Transfer
+        </button>
+        <button id="payout-tab-bank" onclick="switchPayoutMethod('bank')"
+          class="py-2.5 rounded-xl text-xs font-extrabold bg-white/10 text-gray-300">
+          🏦 Bank Transfer
+        </button>
+      </div>
+
+      <!-- UPI Transfer Fields -->
+      <div id="payout-upi-fields" class="space-y-3 mb-4">
+        <select id="withdraw-upi-app" class="w-full px-3.5 py-3 rounded-xl bg-black/50 border border-white/15 text-xs font-bold">
+          <option value="PhonePe">PhonePe</option>
+          <option value="Google Pay">Google Pay</option>
+          <option value="Paytm">Paytm</option>
+          <option value="FamPay">FamPay</option>
+          <option value="Custom UPI ID">Other UPI ID</option>
+        </select>
+        <input type="text" id="withdraw-upi-id" placeholder="Enter UPI ID (e.g. 7055408824@ybl)"
+          class="w-full px-3.5 py-3 rounded-xl bg-black/50 border border-white/15 text-xs font-bold focus:outline-none" />
+      </div>
+
+      <!-- Bank Transfer Fields -->
+      <div id="payout-bank-fields" class="hidden space-y-2.5 mb-4">
+        <input type="text" id="withdraw-acc-name" placeholder="Account Holder Name"
+          class="w-full px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/15 text-xs font-bold" />
+        <input type="text" id="withdraw-acc-num" placeholder="Bank Account Number"
+          class="w-full px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/15 text-xs font-bold" />
+        <input type="text" id="withdraw-ifsc" placeholder="IFSC Code (e.g. SBIN0001234)"
+          class="w-full px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/15 text-xs font-bold uppercase" />
+      </div>
+
+      <button onclick="processAdminWithdrawal()"
+        class="w-full py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-black font-black text-sm shadow-lg">
+        Confirm Instant Payout
+      </button>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION BANNER -->
+  <div id="toast-banner" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-[9000] max-w-[90%] w-[400px] bg-[#111111] text-white border border-[#FFD600] px-4 py-3 rounded-2xl shadow-2xl text-xs font-bold text-center">
+  </div>
+
+</div>
+
+<!-- ==================== APPLICATION LOGIC ==================== -->
+<script>
+  // ==================== 1. SUPABASE CONFIGURATION ====================
+  const SUPABASE_URL = "https://hnvbgtjcwuyszfjhlvxe.supabase.co";
+  const SUPABASE_ANON_KEY = "sb_publishable_HjkYjBB08rd6ly5vKIyr6g_smZ9-ZF5";
+  const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+  // ==================== 2. MULTI-LANGUAGE TRANSLATIONS (NO HINGLISH) ====================
+  const TRANSLATIONS = {
+    en: {
+      tagline: "Fast Bike Taxi & Local Parcel Delivery",
+      helpBtn: "Help / Support",
+      customerMode: "Customer Mode",
+      riderMode: "Rider Mode",
+      welcomeCustomer: "Ride & Send Parcels Fast",
+      welcomeRider: "Earn Daily as a ZipGo Captain",
+      fullNameLabel: "Full Name",
+      mobileLabel: "10-Digit Mobile Number",
+      bikeNumberLabel: "Vehicle / Bike Number",
+      sendOtpBtn: "Send OTP",
+      yourOtpText: "Your Verification OTP is:",
+      enterOtpLabel: "Enter 4-Digit OTP",
+      autoFillOtpBtn: "Tap to Auto-Fill OTP",
+      verifyContinueBtn: "Verify & Continue",
+      locateMeBtn: "Locate Me (GPS)",
+      bikeTaxi: "Bike Taxi",
+      localParcel: "Local Parcel",
+      parcelDetailsTitle: "Receiver & Package Details",
+      applyBtn: "Apply",
+      confirmBookingBtn: "Confirm Booking",
+      searchingRiderTitle: "Searching for nearby Rider within 12 km...",
+      noRiders12Km: "No riders available within 12 km right now",
+      cancelRequestBtn: "Cancel Request",
+      travelHistoryTitle: "Bike Taxi & Ride History",
+      parcelDeliveryTitle: "Local Parcel Express",
+      logoutBtn: "Logout",
+      navHome: "Home",
+      navTravel: "Travel",
+      navParcel: "Parcel",
+      navProfile: "Profile"
+    },
+    hi: {
+      tagline: "तेज़ बाइक टैक्सी और लोकल पार्सल डिलीवरी",
+      helpBtn: "सहायता / सपोर्ट",
+      customerMode: "ग्राहक मोड",
+      riderMode: "राइडर मोड",
+      welcomeCustomer: "तेज़ सवारी और पार्सल भेजें",
+      welcomeRider: "ZipGo राइडर बनकर रोज़ कमाएं",
+      fullNameLabel: "पूरा नाम",
+      mobileLabel: "10-अंकों का मोबाइल नंबर",
+      bikeNumberLabel: "वाहन / बाइक नंबर",
+      sendOtpBtn: "ओटीपी भेजें",
+      yourOtpText: "आपका सत्यापन ओटीपी है:",
+      enterOtpLabel: "4-अंकों का ओटीपी दर्ज करें",
+      autoFillOtpBtn: "ओटीपी स्वतः भरें",
+      verifyContinueBtn: "सत्यापित करें और आगे बढ़ें",
+      locateMeBtn: "मेरी लोकेशन (GPS)",
+      bikeTaxi: "बाइक टैक्सी",
+      localParcel: "लोकल पार्सल",
+      parcelDetailsTitle: "प्राप्तकर्ता और पार्सल विवरण",
+      applyBtn: "लागू करें",
+      confirmBookingBtn: "बुकिंग की पुष्टि करें",
+      searchingRiderTitle: "12 किमी के भीतर नजदीकी राइडर खोज रहे हैं...",
+      noRiders12Km: "अभी 12 किमी के भीतर कोई राइडर उपलब्ध नहीं है",
+      cancelRequestBtn: "अनुरोध रद्द करें",
+      travelHistoryTitle: "बाइक टैक्सी और यात्रा इतिहास",
+      parcelDeliveryTitle: "लोकल पार्सल एक्सप्रेस",
+      logoutBtn: "लॉग आउट",
+      navHome: "होम",
+      navTravel: "यात्रा",
+      navParcel: "पार्सल",
+      navProfile: "प्रोफ़ाइल"
+    },
+    ur: {
+      tagline: "تیز بائیک ٹیکسی اور لوکل پارسل ڈیلیوری",
+      helpBtn: "مدد / سپورٹ",
+      customerMode: "کسٹمر موڈ",
+      riderMode: "رائیڈر موڈ",
+      welcomeCustomer: "تیز سواری اور پارسل بھیجیں",
+      welcomeRider: "ZipGo رائیڈر بن کر روزانہ کمائیں",
+      fullNameLabel: "پورا نام",
+      mobileLabel: "10 ہندسوں کا موبائل نمبر",
+      bikeNumberLabel: "بائیک نمبر",
+      sendOtpBtn: "او ٹی پی بھیجیں",
+      yourOtpText: "آپ کا تصدیقی او ٹی پی ہے:",
+      enterOtpLabel: "4 ہندسوں کا او ٹی پی درج کریں",
+      autoFillOtpBtn: "او ٹی پی خودکار بھریں",
+      verifyContinueBtn: "تصدیق کریں اور آگے بڑھیں",
+      locateMeBtn: "میری لوکیشن (GPS)",
+      bikeTaxi: "بائیک ٹیکسی",
+      localParcel: "لوکل پارسل",
+      parcelDetailsTitle: "وصول کنندہ اور پارسل کی تفصیلات",
+      applyBtn: "لاگو کریں",
+      confirmBookingBtn: "بکنگ کی تصدیق کریں",
+      searchingRiderTitle: "12 کلومیٹر کے اندر قریبی رائیڈر تلاش کیا جا رہا ہے...",
+      noRiders12Km: "اس وقت 12 کلومیٹر کے اندر کوئی رائیڈر دستیاب نہیں ہے",
+      cancelRequestBtn: "درخواست منسوخ کریں",
+      travelHistoryTitle: "بائیک ٹیکسی اور سفر کی تاریخ",
+      parcelDeliveryTitle: "لوکل پارسل ایکسپریس",
+      logoutBtn: "لاگ آؤٹ",
+      navHome: "ہوم",
+      navTravel: "سفر",
+      navParcel: "پارسل",
+      navProfile: "پروفائل"
+    },
+    pa: {
+      tagline: "ਤੇਜ਼ ਬਾਈਕ ਟੈਕਸੀ ਅਤੇ ਲੋਕਲ ਪਾਰਸਲ ਡਿਲੀਵਰੀ",
+      helpBtn: "ਮਦਦ / ਸਪੋਰਟ",
+      customerMode: "ਗਾਹਕ ਮੋਡ",
+      riderMode: "ਰਾਈਡਰ ਮੋਡ",
+      welcomeCustomer: "ਤੇਜ਼ ਸਵਾਰੀ ਅਤੇ ਪਾਰਸਲ ਭੇਜੋ",
+      welcomeRider: "ZipGo ਰਾਈਡਰ ਬਣ ਕੇ ਰੋਜ਼ਾਨਾ ਕਮਾਓ",
+      fullNameLabel: "ਪੂਰਾ ਨਾਮ",
+      mobileLabel: "10-ਅੰਕਾਂ ਦਾ ਮੋਬਾਈਲ ਨੰਬਰ",
+      bikeNumberLabel: "ਬਾਈਕ ਨੰਬਰ",
+      sendOtpBtn: "OTP ਭੇਜੋ",
+      yourOtpText: "ਤੁਹਾਡਾ ਪੁਸ਼ਟੀਕਰਨ OTP ਹੈ:",
+      enterOtpLabel: "4-ਅੰਕਾਂ ਦਾ OTP ਦਰਜ ਕਰੋ",
+      autoFillOtpBtn: "OTP ਆਪਣੇ ਆਪ ਭਰੋ",
+      verifyContinueBtn: "ਪੁਸ਼ਟੀ ਕਰੋ ਅਤੇ ਅੱਗੇ ਵਧੋ",
+      locateMeBtn: "ਮੇਰੀ ਲੋਕੇਸ਼ਨ (GPS)",
+      bikeTaxi: "ਬਾਈਕ ਟੈਕਸੀ",
+      localParcel: "ਲੋਕਲ ਪਾਰਸਲ",
+      parcelDetailsTitle: "ਪ੍ਰਾਪਤਕਰਤਾ ਅਤੇ ਪਾਰਸਲ ਵੇਰਵੇ",
+      applyBtn: "ਲਾਗੂ ਕਰੋ",
+      confirmBookingBtn: "ਬੁਕਿੰਗ ਪੱਕੀ ਕਰੋ",
+      searchingRiderTitle: "12 ਕਿਲੋਮੀਟਰ ਦੇ ਅੰਦਰ ਨੇੜਲੇ ਰਾਈਡਰ ਦੀ ਖੋਜ...",
+      noRiders12Km: "ਇਸ ਵੇਲੇ 12 ਕਿਲੋਮੀਟਰ ਦੇ ਅੰਦਰ ਕੋਈ ਰਾਈਡਰ ਉਪਲਬਧ ਨਹੀਂ ਹੈ",
+      cancelRequestBtn: "ਬੇਨਤੀ ਰੱਦ ਕਰੋ",
+      travelHistoryTitle: "ਬਾਈਕ ਟੈਕਸੀ ਅਤੇ ਯਾਤਰਾ ਇਤਿਹਾਸ",
+      parcelDeliveryTitle: "ਲੋਕਲ ਪਾਰਸਲ ਐਕਸਪ੍ਰੈਸ",
+      logoutBtn: "ਲੌਗ ਆਉਟ",
+      navHome: "ਹੋਮ",
+      navTravel: "ਯਾਤਰਾ",
+      navParcel: "ਪਾਰਸਲ",
+      navProfile: "ਪ੍ਰੋਫਾਈਲ"
+    },
+    bn: {
+      tagline: "দ্রুত বাইক ট্যাক্সি এবং লোকাল পার্সেল ডেলিভারি",
+      helpBtn: "সহায়তা / সাপোর্ট",
+      customerMode: "কাস্টমার মোড",
+      riderMode: "রাইডার মোড",
+      welcomeCustomer: "দ্রুত রাইড ও পার্সেল পাঠান",
+      welcomeRider: "ZipGo রাইডার হয়ে প্রতিদিন আয় করুন",
+      fullNameLabel: "পুরো নাম",
+      mobileLabel: "১০-সংখ্যার মোবাইল নম্বর",
+      bikeNumberLabel: "বাইক নম্বর",
+      sendOtpBtn: "OTP পাঠান",
+      yourOtpText: "আপনার যাচাইকরণ OTP হলো:",
+      enterOtpLabel: "৪-সংখ্যার OTP লিখুন",
+      autoFillOtpBtn: "অটো-ফিল OTP",
+      verifyContinueBtn: "যাচাই করুন ও এগিয়ে যান",
+      locateMeBtn: "আমার লোকেশন (GPS)",
+      bikeTaxi: "বাইক ট্যাক্সি",
+      localParcel: "লোকাল পার্সেল",
+      parcelDetailsTitle: "প্রাপক এবং পার্সেলের বিবরণ",
+      applyBtn: "প্রয়োগ করুন",
+      confirmBookingBtn: "বুকিং নিশ্চিত করুন",
+      searchingRiderTitle: "১২ কিমির মধ্যে কাছাকাছি রাইডার খোঁজা হচ্ছে...",
+      noRiders12Km: "এই মুহূর্তে ১২ কিমির মধ্যে কোনো রাইডার নেই",
+      cancelRequestBtn: "অনুরোধ বাতিল করুন",
+      travelHistoryTitle: "বাইক ট্যাক্সি ও ভ্রমণের ইতিহাস",
+      parcelDeliveryTitle: "লোকাল পার্সেল এক্সপ্রেস",
+      logoutBtn: "লগ আউট",
+      navHome: "হোম",
+      navTravel: "ভ্রমণ",
+      navParcel: "পার্সেল",
+      navProfile: "প্রোফাইল"
+    },
+    ta: {
+      tagline: "வேகமான பைக் டாக்ஸி & உள்ளூர் பார்சல் டெலிவரி",
+      helpBtn: "உதவி / ஆதரவு",
+      customerMode: "வாடிக்கையாளர் முறை",
+      riderMode: "ரைடர் முறை",
+      welcomeCustomer: "வேகமாக பயணம் & பார்சல் அனுப்புங்கள்",
+      welcomeRider: "ZipGo ரைடராக தினமும் சம்பாதியுங்கள்",
+      fullNameLabel: "முழு பெயர்",
+      mobileLabel: "10-இலக்க மொபைல் எண்",
+      bikeNumberLabel: "பைக் எண்",
+      sendOtpBtn: "OTP அனுப்பு",
+      yourOtpText: "உங்கள் சரிபார்ப்பு OTP:",
+      enterOtpLabel: "4-இலக்க OTP உள்ளிடவும்",
+      autoFillOtpBtn: "OTP தானாக நிரப்பு",
+      verifyContinueBtn: "சரிபார்த்து தொடரவும்",
+      locateMeBtn: "என் இடம் (GPS)",
+      bikeTaxi: "பைக் டாக்ஸி",
+      localParcel: "உள்ளூர் பார்சல்",
+      parcelDetailsTitle: "பெறுநர் மற்றும் பார்சல் விவரங்கள்",
+      applyBtn: "பயன்படுத்து",
+      confirmBookingBtn: "முன்பதிவை உறுதி செய்",
+      searchingRiderTitle: "12 கி.மீ சுற்றளவில் ரைடரைத் தேடுகிறது...",
+      noRiders12Km: "தற்போது 12 கி.மீ சுற்றளவில் ரைடர்கள் இல்லை",
+      cancelRequestBtn: "ரத்து செய்",
+      travelHistoryTitle: "பைக் டாக்ஸி & பயண வரலாறு",
+      parcelDeliveryTitle: "உள்ளூர் பார்சல் எக்ஸ்பிரஸ்",
+      logoutBtn: "வெளியேறு",
+      navHome: "முகப்பு",
+      navTravel: "பயணம்",
+      navParcel: "பார்சல்",
+      navProfile: "சுயவிவரம்"
+    },
+    te: {
+      tagline: "వేగవంతమైన బైక్ ట్యాక్సీ & లోకల్ పార్శిల్ డెలివరీ",
+      helpBtn: "సహాయం / సపోర్ట్",
+      customerMode: "కస్టమర్ మోడ్",
+      riderMode: "రైడర్ మోడ్",
+      welcomeCustomer: "వేగంగా ప్రయాణించండి & పార్శిల్ పంపండి",
+      welcomeRider: "ZipGo రైడర్‌గా ప్రతిరోజూ సంపాదించండి",
+      fullNameLabel: "పూర్తి పేరు",
+      mobileLabel: "10-అంకెల మొబైల్ నంబర్",
+      bikeNumberLabel: "బైక్ నంబర్",
+      sendOtpBtn: "OTP పంపండి",
+      yourOtpText: "మీ ధృవీకరణ OTP:",
+      enterOtpLabel: "4-అంకెల OTP నమోదు చేయండి",
+      autoFillOtpBtn: "OTP ఆటో-ఫిల్",
+      verifyContinueBtn: "ధృవీకరించి కొనసాగండి",
+      locateMeBtn: "నా లొకేషన్ (GPS)",
+      bikeTaxi: "బైక్ ట్యాక్సీ",
+      localParcel: "లోకల్ పార్శిల్",
+      parcelDetailsTitle: "స్వీకర్త & పార్శిల్ వివరాలు",
+      applyBtn: "వర్తించు",
+      confirmBookingBtn: "బుకింగ్ నిర్ధారించండి",
+      searchingRiderTitle: "12 కి.మీ లోపు సమీప రైడర్ కోసం వెతుకుతోంది...",
+      noRiders12Km: "ప్రస్తుతం 12 కి.మీ లోపు రైడర్లు అందుబాటులో లేరు",
+      cancelRequestBtn: "అభ్యర్థన రద్దు చేయండి",
+      travelHistoryTitle: "బైక్ ట్యాక్సీ & ప్రయాణ చరిత్ర",
+      parcelDeliveryTitle: "లోకల్ పార్శిల్ ఎక్స్‌ప్రెస్",
+      logoutBtn: "లాగ్ అవుట్",
+      navHome: "హోమ్",
+      navTravel: "ప్రయాణం",
+      navParcel: "పార్శిల్",
+      navProfile: "ప్రొఫైల్"
+    },
+    mr: {
+      tagline: "वेगवान बाईक टॅक्सी आणि लोकल पार्सल डिलिव्हरी",
+      helpBtn: "मदत / सपोर्ट",
+      customerMode: "ग्राहक मोड",
+      riderMode: "रायडर मोड",
+      welcomeCustomer: "वेगवान प्रवास आणि पार्सल पाठवा",
+      welcomeRider: "ZipGo रायडर बनून दररोज कमवा",
+      fullNameLabel: "पूर्ण नाव",
+      mobileLabel: "१०-अंकी मोबाईल नंबर",
+      bikeNumberLabel: "बाईक नंबर",
+      sendOtpBtn: "OTP पाठवा",
+      yourOtpText: "तुमचा पडताळणी OTP आहे:",
+      enterOtpLabel: "४-अंकी OTP टाका",
+      autoFillOtpBtn: "OTP ऑटो-फिल करा",
+      verifyContinueBtn: "पडताळणी करा आणि पुढे जा",
+      locateMeBtn: "माझे लोकेशन (GPS)",
+      bikeTaxi: "बाईक टॅक्सी",
+      localParcel: "लोकल पार्सल",
+      parcelDetailsTitle: "प्राप्तकर्ता आणि पार्सल तपशील",
+      applyBtn: "लागू करा",
+      confirmBookingBtn: "बुकिंग निश्चित करा",
+      searchingRiderTitle: "१२ किमीच्या आत जवळचा रायडर शोधत आहे...",
+      noRiders12Km: "सध्या १२ किमीच्या आत कोणताही रायडर उपलब्ध नाही",
+      cancelRequestBtn: "विनंती रद्द करा",
+      travelHistoryTitle: "बाईक टॅक्सी आणि प्रवास इतिहास",
+      parcelDeliveryTitle: "लोकल पार्सल एक्सप्रेस",
+      logoutBtn: "लॉग आउट",
+      navHome: "होम",
+      navTravel: "प्रवास",
+      navParcel: "पार्सल",
+      navProfile: "प्रोफाइल"
+    }
+  };
+
+  // ==================== 3. GLOBAL STATE ====================
+  let currentLang = "en";
+  let authRole = "customer"; // 'customer' | 'rider'
+  let generatedAuthOTP = "";
+  let currentUser = null; // { id, name, phone, role, bike_number, wallet_balance }
+
+  // Customer Map & Booking State
+  let customerMap = null;
+  let customerGPSMarker = null;
+  let pickupMarker = null;
+  let dropMarker = null;
+  let routePolyline = null;
+  let customerWatchId = null;
+  let mapTapTarget = "drop"; // 'pickup' | 'drop'
+
+  let pickupCoords = { lat: 26.8467, lng: 80.9462, address: "Lucknow, Uttar Pradesh" };
+  let dropCoords = null;
+  let selectedService = "bike"; // 'bike' | 'parcel'
+  let selectedPayment = "Cash";
+  let calculatedDistanceKm = 0;
+  let baseFareAmount = 0;
+  let promoDiscount = 0;
+  let activeCustomerOrder = null;
+  let searchTimeoutTimer = null;
+  let lastRatedOrderId = null;
+
+  // Rider Map & State
+  let riderMap = null;
+  let riderGPSMarker = null;
+  let riderWatchId = null;
+  let riderCoords = { lat: 26.8467, lng: 80.9462 };
+  let isRiderOnline = false;
+  let activeRiderOrder = null;
+  let riderOtpVerifiedForTrip = false;
+
+  // Admin State
+  let adminCommissionBalance = parseFloat(localStorage.getItem("zipgo_admin_balance") || "0");
+  let adminWithdrawals = JSON.parse(localStorage.getItem("zipgo_admin_withdrawals") || "[]");
+  let currentPayoutMethod = "upi";
+
+  // Polling Interval (3 seconds)
+  let realtimeSyncInterval = null;
+
+  // ==================== 4. INITIALIZATION & SPLASH ====================
+  window.addEventListener("DOMContentLoaded", () => {
+    // Check URL for hidden Admin Gate (?admin=subhnn)
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get("admin") === "subhnn") {
+      document.getElementById("splash-screen").classList.add("hidden");
+      document.getElementById("top-header").classList.add("hidden");
+      document.getElementById("auth-screen").classList.add("hidden");
+      document.getElementById("admin-portal").classList.remove("hidden");
+      return;
+    }
+
+    // Dismiss splash screen smoothly after 1.6s
+    setTimeout(() => {
+      const splash = document.getElementById("splash-screen");
+      splash.style.opacity = "0";
+      setTimeout(() => splash.classList.add("hidden"), 500);
+    }, 1600);
+
+    // Restore session if logged in
+    const savedSession = localStorage.getItem("zipgo_session");
+    if (savedSession) {
+      try {
+        currentUser = JSON.parse(savedSession);
+        enterAppAfterLogin();
+      } catch (e) {
+        localStorage.removeItem("zipgo_session");
+      }
+    }
+
+    // Start 3-second Supabase real-time sync loop
+    realtimeSyncInterval = setInterval(syncSupabaseOrdersLoop, 3000);
+  });
+
+  // ==================== 5. LANGUAGE TRANSLATOR ENGINE ====================
+  function changeLanguage(lang) {
+    currentLang = lang;
+    const dict = TRANSLATIONS[lang] || TRANSLATIONS.en;
+
+    // Sync both language dropdowns
+    const headerSel = document.getElementById("language-select");
+    const profileSel = document.getElementById("profile-lang-select");
+    if (headerSel) headerSel.value = lang;
+    if (profileSel) profileSel.value = lang;
+
+    // Update all elements with data-i18n attribute
+    document.querySelectorAll("[data-i18n]").forEach(el => {
+      const key = el.getAttribute("data-i18n");
+      if (dict[key]) {
+        el.textContent = dict[key];
+      }
+    });
+
+    // Update auth heading based on role
+    const heading = document.getElementById("auth-heading");
+    if (heading) {
+      heading.textContent = authRole === "customer" ? dict.welcomeCustomer : dict.welcomeRider;
+    }
+
+    // Update AI Assistant welcome message in selected language
+    const aiGreetings = {
+      en: "Hello! I am your 24/7 ZipGo AI Assistant. How can I help you with your Bike Taxi or Local Parcel today?",
+      hi: "नमस्ते! मैं आपका 24/7 ZipGo AI सहायक हूँ। आज मैं आपकी बाइक टैक्सी या पार्सल में क्या मदद कर सकता हूँ?",
+      ur: "السلام علیکم! میں آپ کا 24/7 ZipGo AI اسسٹنٹ ہوں۔ آج میں آپ کی بائیک ٹیکسی یا پارسل میں کیا مدد کر سکتا ہوں؟",
+      pa: "ਸਤ ਸ੍ਰੀ ਅਕਾਲ! ਮੈਂ ਤੁਹਾਡਾ 24/7 ZipGo AI ਸਹਾਇਕ ਹਾਂ। ਅੱਜ ਮੈਂ ਤੁਹਾਡੀ ਬਾਈਕ ਟੈਕਸੀ ਜਾਂ ਪਾਰਸਲ ਵਿੱਚ ਕਿਵੇਂ ਮਦਦ ਕਰ ਸਕਦਾ ਹਾਂ?",
+      bn: "নমস্কার! আমি আপনার ২৪/৭ ZipGo AI সহকারী। আজ আমি আপনার বাইক ট্যাক্সি বা পার্সেল নিয়ে কীভাবে সাহায্য করতে পারি?",
+      ta: "வணக்கம்! நான் உங்கள் 24/7 ZipGo AI உதவியாளர். இன்று உங்கள் பைக் டாக்ஸி அல்லது பார்சலுக்கு நான் எவ்வாறு உதவ முடியும்?",
+      te: "నమస్కారం! నేను మీ 24/7 ZipGo AI అసిస్టెంట్‌ని. ఈరోజు మీ బైక్ ట్యాక్సీ లేదా పార్శిల్ విషయంలో నేను ఎలా సహాయపడగలను?",
+      mr: "नमस्कार! मी तुमचा २४/७ ZipGo AI सहाय्यक आहे. आज मी तुमच्या बाईक टॅक्सी किंवा पार्सलसाठी काय मदत करू शकतो?"
+    };
+    const welcomeEl = document.getElementById("ai-welcome-msg");
+    if (welcomeEl) welcomeEl.textContent = aiGreetings[lang] || aiGreetings.en;
+  }
+
+  // ==================== 6. AUTHENTICATION & VISIBLE OTP ====================
+  function switchAuthRole(role) {
+    authRole = role;
+    const custBtn = document.getElementById("toggle-customer-btn");
+    const riderBtn = document.getElementById("toggle-rider-btn");
+    const bikeField = document.getElementById("rider-bike-field");
+    const dict = TRANSLATIONS[currentLang] || TRANSLATIONS.en;
+
+    if (role === "customer") {
+      custBtn.className = "py-2.5 rounded-xl text-xs font-extrabold transition-all bg-[#FFD600] text-[#111111] shadow";
+      riderBtn.className = "py-2.5 rounded-xl text-xs font-extrabold transition-all text-gray-300 hover:text-white";
+      bikeField.classList.add("hidden");
+      document.getElementById("auth-heading").textContent = dict.welcomeCustomer;
+    } else {
+      riderBtn.className = "py-2.5 rounded-xl text-xs font-extrabold transition-all bg-[#FFD600] text-[#111111] shadow";
+      custBtn.className = "py-2.5 rounded-xl text-xs font-extrabold transition-all text-gray-300 hover:text-white";
+      bikeField.classList.remove("hidden");
+      document.getElementById("auth-heading").textContent = dict.welcomeRider;
+    }
+  }
+
+  function handleSendOTP() {
+    const name = document.getElementById("auth-name").value.trim();
+    const phone = document.getElementById("auth-phone").value.trim();
+    const bike = document.getElementById("auth-bike").value.trim();
+
+    if (!name) {
+      showToast("Please enter your Full Name.");
+      return;
+    }
+    if (!/^\d{10}$/.test(phone)) {
+      showToast("Please enter a valid 10-digit Mobile Number.");
+      return;
+    }
+    if (authRole === "rider" && !bike) {
+      showToast("Please enter your Vehicle / Bike Number.");
+      return;
+    }
+
+    // Generate visible 4-digit OTP (1000 - 9999)
+    generatedAuthOTP = String(Math.floor(1000 + Math.random() * 9000));
+    document.getElementById("visible-otp-display").textContent = generatedAuthOTP;
+    document.getElementById("otp-verification-box").classList.remove("hidden");
+    showToast("OTP generated! Check the yellow banner above.");
+  }
+
+  function autoFillAuthOTP() {
+    if (!generatedAuthOTP) return;
+    document.getElementById("auth-otp-input").value = generatedAuthOTP;
+  }
+
+  async function handleVerifyOTP() {
+    const enteredOtp = document.getElementById("auth-otp-input").value.trim();
+    if (enteredOtp !== generatedAuthOTP) {
+      showToast("Invalid OTP! Please enter the exact 4-digit code shown.");
+      return;
+    }
+
+    const name = document.getElementById("auth-name").value.trim();
+    const phone = document.getElementById("auth-phone").value.trim();
+    const bike = document.getElementById("auth-bike").value.trim().toUpperCase();
+
+    const btn = document.getElementById("verify-otp-btn");
+    btn.disabled = true;
+    btn.textContent = "Verifying with ZipGo Cloud...";
+
+    try {
+      if (authRole === "customer") {
+        // Check or insert in Supabase users table
+        const { data: existingUsers } = await supabaseClient
+          .from("users")
+          .select("*")
+          .eq("phone", phone)
+          .limit(1);
+
+        let userRecord = existingUsers && existingUsers.length > 0 ? existingUsers[0] : null;
+        if (!userRecord) {
+          const { data: inserted } = await supabaseClient
+            .from("users")
+            .insert([{ name, phone }])
+            .select()
+            .single();
+          userRecord = inserted || { id: Date.now(), name, phone };
+        }
+
+        currentUser = {
+          id: userRecord.id,
+          name: userRecord.name || name,
+          phone: userRecord.phone || phone,
+          role: "customer"
+        };
+      } else {
+        // Check or insert in Supabase riders table (₹50 welcome wallet credit)
+        const { data: existingRiders } = await supabaseClient
+          .from("riders")
+          .select("*")
+          .eq("phone", phone)
+          .limit(1);
+
+        let riderRecord = existingRiders && existingRiders.length > 0 ? existingRiders[0] : null;
+        if (!riderRecord) {
+          const { data: inserted } = await supabaseClient
+            .from("riders")
+            .insert([{
+              name,
+              phone,
+              bike_number: bike,
+              wallet_balance: 50,
+              is_online: false
+            }])
+            .select()
+            .single();
+          riderRecord = inserted || { id: Date.now(), name, phone, bike_number: bike, wallet_balance: 50 };
+        }
+
+        currentUser = {
+          id: riderRecord.id,
+          name: riderRecord.name || name,
+          phone: riderRecord.phone || phone,
+          bike_number: riderRecord.bike_number || bike,
+          wallet_balance: Number(riderRecord.wallet_balance ?? 50),
+          role: "rider"
+        };
+      }
+    } catch (err) {
+      // Fallback local session if table schema varies
+      currentUser = {
+        id: Date.now(),
+        name,
+        phone,
+        bike_number: bike,
+        wallet_balance: 50,
+        role: authRole
+      };
+    }
+
+    localStorage.setItem("zipgo_session", JSON.stringify(currentUser));
+    btn.disabled = false;
+    btn.innerHTML = `✅ <span data-i18n="verifyContinueBtn">Verify & Continue</span>`;
+    enterAppAfterLogin();
+  }
+
+  function enterAppAfterLogin() {
+    document.getElementById("auth-screen").classList.add("hidden");
+    const roleBadge = document.getElementById("header-role-badge");
+
+    if (currentUser.role === "customer") {
+      roleBadge.textContent = "Customer";
+      document.getElementById("rider-app").classList.add("hidden");
+      document.getElementById("customer-app").classList.remove("hidden");
+
+      // Populate Profile
+      document.getElementById("profile-user-name").textContent = currentUser.name;
+      document.getElementById("profile-user-phone").textContent = "+91 " + currentUser.phone;
+      document.getElementById("profile-avatar-initial").textContent = currentUser.name.charAt(0).toUpperCase();
+
+      initCustomerMap();
+      syncSupabaseOrdersLoop();
+    } else {
+      roleBadge.textContent = "Rider Partner";
+      document.getElementById("customer-app").classList.add("hidden");
+      document.getElementById("rider-app").classList.remove("hidden");
+
+      document.getElementById("rider-display-name").textContent = currentUser.name;
+      document.getElementById("rider-display-bike").textContent = currentUser.bike_number || "UP 32 ZG 9999";
+      document.getElementById("rider-wallet-balance").textContent = Number(currentUser.wallet_balance || 50).toFixed(2);
+
+      initRiderMap();
+      syncSupabaseOrdersLoop();
+    }
+  }
+
+  function logoutUser() {
+    if (customerWatchId) navigator.geolocation.clearWatch(customerWatchId);
+    if (riderWatchId) navigator.geolocation.clearWatch(riderWatchId);
+    localStorage.removeItem("zipgo_session");
+    currentUser = null;
+    activeCustomerOrder = null;
+    activeRiderOrder = null;
+
+    document.getElementById("customer-app").classList.add("hidden");
+    document.getElementById("rider-app").classList.add("hidden");
+    document.getElementById("auth-screen").classList.remove("hidden");
+    document.getElementById("otp-verification-box").classList.add("hidden");
+    document.getElementById("auth-otp-input").value = "";
+    showToast("Logged out successfully.");
+  }
+
+  // ==================== 7. CUSTOMER HD MAP (CARTODB VOYAGER + LEAFLET) & CONTINUOUS GPS ====================
+  function initCustomerMap() {
+    if (!customerMap) {
+      customerMap = L.map("customer-map", {
+        zoomControl: false,
+        attributionControl: true
+      }).setView([pickupCoords.lat, pickupCoords.lng], 15);
+
+      // Fast CartoDB Voyager HD Raster Tiles with keepBuffer: 4 and updateWhenIdle: false
+      L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
+        attribution: "&copy; OpenStreetMap &copy; CARTO",
+        subdomains: "abcd",
+        maxZoom: 20,
+        updateWhenIdle: false,
+        keepBuffer: 4
+      }).addTo(customerMap);
+
+      // Allow tapping anywhere on map to drop Pickup or Drop pins
+      customerMap.on("click", async (e) => {
+        const { lat, lng } = e.latlng;
+        const addr = await reverseGeocodeNominatim(lat, lng);
+        if (mapTapTarget === "pickup") {
+          setPickupLocation(addr, lat, lng);
+          mapTapTarget = "drop";
+          showToast("Pickup pin placed! Next tap sets Drop location.");
+        } else {
+          setDropLocation(addr, lat, lng);
+          showToast("Drop pin placed!");
+        }
+      });
+    }
+
+    setTimeout(() => {
+      if (customerMap) customerMap.invalidateSize();
+    }, 200);
+
+    startContinuousCustomerGPS();
+  }
+
+  function setMapTapTarget(target) {
+    mapTapTarget = target;
+    showToast(`Tap anywhere on the map to set ${target.toUpperCase()} pin.`);
+  }
+
+  function startContinuousCustomerGPS() {
+    if (!("geolocation" in navigator)) {
+      updateGPSBadge(false, "GPS Unavailable - Tap Map");
+      return;
+    }
+
+    // Continuous watchPosition with high accuracy
+    customerWatchId = navigator.geolocation.watchPosition(
+      async (pos) => {
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+        updateGPSBadge(true, "GPS Active");
+
+        // Update glowing blue pulsing radar dot
+        const pulseIcon = L.divIcon({
+          className: "",
+          html: `<div class="gps-pulse-wrapper"><div class="gps-pulse-ring"></div><div class="gps-pulse-core"></div></div>`,
+          iconSize: [24, 24],
+          iconAnchor: [12, 12]
+        });
+
+        if (!customerGPSMarker) {
+          customerGPSMarker = L.marker([lat, lng], { icon: pulseIcon }).addTo(customerMap);
+          // On initial GPS fix, set pickup automatically
+          const streetName = await reverseGeocodeNominatim(lat, lng);
+          setPickupLocation(streetName, lat, lng);
+          customerMap.flyTo([lat, lng], 16, { duration: 1.2 });
+        } else {
+          customerGPSMarker.setLatLng([lat, lng]);
+        }
+      },
+      (err) => {
+        updateGPSBadge(false, "Tap Map to Pin");
+      },
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 5000 }
+    );
+  }
+
+  async function locateCustomerGPS(flyToUser = true) {
+    if (!("geolocation" in navigator)) {
+      showToast("Geolocation is not supported by your browser.");
+      return;
+    }
+    showToast("Acquiring high-accuracy GPS signal...");
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+        updateGPSBadge(true, "GPS Active");
+
+        if (customerMap && flyToUser) {
+          customerMap.flyTo([lat, lng], 16, { duration: 1.2 });
+        }
+        const streetName = await reverseGeocodeNominatim(lat, lng);
+        setPickupLocation(streetName, lat, lng);
+        showToast("Pickup set to your live GPS location!");
+      },
+      () => {
+        updateGPSBadge(false, "Tap Map to Pin");
+        showToast("Location permission denied. Tap anywhere on the map to set Pickup/Drop pins.");
+      },
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 5000 }
+    );
+  }
+
+  function updateGPSBadge(active, text) {
+    const dot = document.getElementById("cust-gps-dot");
+    const label = document.getElementById("cust-gps-badge-text");
+    if (dot) dot.className = active ? "w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" : "w-2.5 h-2.5 rounded-full bg-amber-400";
+    if (label) label.textContent = text;
+  }
+
+  async function reverseGeocodeNominatim(lat, lng) {
+    try {
+      const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}`);
+      const data = await res.json();
+      if (data && data.display_name) {
+        return data.display_name.split(",").slice(0, 3).join(", ");
+      }
+    } catch (e) {}
+    return `Pinned Location (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+  }
+
+  // ==================== 8. PHOTON KOMOOT LOCATION SEARCH & ROUTE DRAWING ====================
+  let searchDebounceTimer = null;
+
+  function searchLocationPhoton(type, query) {
+    clearTimeout(searchDebounceTimer);
+    const sugBox = document.getElementById(`${type}-suggestions`);
+
+    if (!query || query.trim().length < 2) {
+      sugBox.classList.add("hidden");
+      return;
+    }
+
+    searchDebounceTimer = setTimeout(async () => {
+      try {
+        // Biased towards Uttar Pradesh, India (lat=26.8467, lon=80.9462)
+        const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&lat=26.8467&lon=80.9462&limit=5`;
+        const res = await fetch(url);
+        const data = await res.json();
+
+        if (!data.features || data.features.length === 0) {
+          sugBox.classList.add("hidden");
+          return;
+        }
+
+        sugBox.innerHTML = data.features.map(f => {
+          const props = f.properties || {};
+          const [lng, lat] = f.geometry.coordinates;
+          const label = [props.name, props.street, props.city || props.district, props.state]
+            .filter(Boolean)
+            .join(", ");
+          const safeLabel = label.replace(/'/g, "\\'");
+          return `
+            <button type="button" onclick="selectPhotonSuggestion('${type}', '${safeLabel}', ${lat}, ${lng})"
+              class="w-full text-left px-3.5 py-2.5 text-xs hover:bg-amber-50 border-b border-gray-100 last:border-none flex items-start gap-2">
+              <span class="text-sm mt-0.5">📍</span>
+              <span class="font-semibold text-[#111111] line-clamp-2">${label}</span>
+            </button>
+          `;
+        }).join("");
+
+        sugBox.classList.remove("hidden");
+      } catch (err) {
+        sugBox.classList.add("hidden");
+      }
+    }, 280);
+  }
+
+  function selectPhotonSuggestion(type, address, lat, lng) {
+    document.getElementById(`${type}-suggestions`).classList.add("hidden");
+    if (type === "pickup") {
+      setPickupLocation(address, lat, lng);
+    } else {
+      setDropLocation(address, lat, lng);
+    }
+  }
+
+  function setPickupLocation(address, lat, lng) {
+    pickupCoords = { lat, lng, address };
+    document.getElementById("pickup-input").value = address;
+
+    const pickupIcon = L.divIcon({
+      className: "",
+      html: `<div style="background:#10B981;color:#fff;font-weight:900;font-size:11px;padding:4px 8px;border-radius:99px;border:2px solid #111;box-shadow:0 3px 10px rgba(0,0,0,0.3);white-space:nowrap;">● PICKUP</div>`,
+      iconSize: [76, 26],
+      iconAnchor: [38, 13]
+    });
+
+    if (pickupMarker) {
+      pickupMarker.setLatLng([lat, lng]);
+    } else if (customerMap) {
+      pickupMarker = L.marker([lat, lng], { icon: pickupIcon }).addTo(customerMap);
+    }
+
+    updateRouteAndFare();
+  }
+
+  function setDropLocation(address, lat, lng) {
+    dropCoords = { lat, lng, address };
+    document.getElementById("drop-input").value = address;
+    document.getElementById("clear-drop-btn").classList.remove("hidden");
+
+    const dropIcon = L.divIcon({
+      className: "",
+      html: `<div style="background:#FFD600;color:#111;font-weight:900;font-size:11px;padding:4px 8px;border-radius:99px;border:2px solid #111;box-shadow:0 3px 10px rgba(0,0,0,0.3);white-space:nowrap;">■ DROP</div>`,
+      iconSize: [68, 26],
+      iconAnchor: [34, 13]
+    });
+
+    if (dropMarker) {
+      dropMarker.setLatLng([lat, lng]);
+    } else if (customerMap) {
+      dropMarker = L.marker([lat, lng], { icon: dropIcon }).addTo(customerMap);
+    }
+
+    updateRouteAndFare();
+  }
+
+  function clearDropLocation() {
+    dropCoords = null;
+    document.getElementById("drop-input").value = "";
+    document.getElementById("clear-drop-btn").classList.add("hidden");
+    document.getElementById("fare-summary-card").classList.add("hidden");
+    if (dropMarker && customerMap) {
+      customerMap.removeLayer(dropMarker);
+      dropMarker = null;
+    }
+    if (routePolyline && customerMap) {
+      customerMap.removeLayer(routePolyline);
+      routePolyline = null;
+    }
+  }
+
+  function useSavedLocation(address, lat, lng) {
+    switchCustomerTab("home");
+    setDropLocation(address, lat, lng);
+    showToast(`Drop set to ${address}`);
+  }
+
+  // Haversine Formula (Exact KM Distance)
+  function calculateHaversineKm(lat1, lon1, lat2, lon2) {
+    const R = 6371; // Earth radius in km
+    const dLat = (lat2 - lat1) * Math.PI / 180;
+    const dLon = (lon2 - lon1) * Math.PI / 180;
+    const a =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+      Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    return R * c;
+  }
+
+  function updateRouteAndFare() {
+    if (!pickupCoords || !dropCoords || !customerMap) return;
+
+    // Remove previous polyline
+    if (routePolyline) {
+      customerMap.removeLayer(routePolyline);
+    }
+
+    // Draw bold Black-and-Yellow Route Line connecting Pickup & Drop
+    const latlngs = [
+      [pickupCoords.lat, pickupCoords.lng],
+      [dropCoords.lat, dropCoords.lng]
+    ];
+
+    const outerBlack = L.polyline(latlngs, { color: "#111111", weight: 8, opacity: 0.95 });
+    const innerYellow = L.polyline(latlngs, { color: "#FFD600", weight: 4, dashArray: "10, 8", opacity: 1 });
+    routePolyline = L.layerGroup([outerBlack, innerYellow]).addTo(customerMap);
+
+    // Fit map bounds neatly
+    customerMap.fitBounds(L.latLngBounds(latlngs), { padding: [55, 55] });
+
+    // Calculate Distance & Fare (₹15 base for first 2 km + ₹6 per extra km)
+    const rawDist = calculateHaversineKm(pickupCoords.lat, pickupCoords.lng, dropCoords.lat, dropCoords.lng);
+    // Multiply by 1.25 road-winding factor for realistic urban road distance
+    calculatedDistanceKm = Math.max(0.5, Number((rawDist * 1.25).toFixed(1)));
+
+    const extraKm = Math.max(0, calculatedDistanceKm - 2);
+    baseFareAmount = Math.round(15 + extraKm * 6);
+    if (selectedService === "parcel") {
+      baseFareAmount += 5; // Small handling fee for parcel
+    }
+
+    renderFareCard();
+  }
+
+  function renderFareCard() {
+    const card = document.getElementById("fare-summary-card");
+    card.classList.remove("hidden");
+
+    const finalAmount = Math.max(10, baseFareAmount - promoDiscount);
+    document.getElementById("trip-distance-text").textContent = `${calculatedDistanceKm} km`;
+
+    const origEl = document.getElementById("trip-original-fare");
+    if (promoDiscount > 0) {
+      origEl.textContent = `₹${baseFareAmount}`;
+      origEl.classList.remove("hidden");
+    } else {
+      origEl.classList.add("hidden");
+    }
+    document.getElementById("trip-final-fare").textContent = `₹${finalAmount}`;
+  }
+
+  function applyPromoCode() {
+    const code = document.getElementById("promo-code-input").value.trim().toUpperCase();
+    const msgEl = document.getElementById("promo-status-msg");
+
+    if (code === "ZIP10" || code === "QUICK10") {
+      promoDiscount = 10;
+      msgEl.textContent = `🎉 Promo ${code} applied! Instant ₹10 discount unlocked.`;
+      msgEl.classList.remove("hidden");
+      renderFareCard();
+      showToast("₹10 Promo Discount Applied!");
+    } else {
+      promoDiscount = 0;
+      msgEl.textContent = "Invalid promo code. Try ZIP10 or QUICK10.";
+      msgEl.classList.remove("hidden");
+      renderFareCard();
+    }
+  }
+
+  function selectServiceType(type) {
+    selectedService = type;
+    const bikeBtn = document.getElementById("service-bike-btn");
+    const parcelBtn = document.getElementById("service-parcel-btn");
+    const parcelBox = document.getElementById("parcel-details-box");
+
+    if (type === "bike") {
+      bikeBtn.className = "p-3.5 rounded-2xl border-2 border-[#111111] bg-[#FFD600]/25 text-left transition relative overflow-hidden";
+      parcelBtn.className = "p-3.5 rounded-2xl border-2 border-gray-200 bg-gray-50 text-left transition relative overflow-hidden";
+      parcelBox.classList.add("hidden");
+    } else {
+      parcelBtn.className = "p-3.5 rounded-2xl border-2 border-[#111111] bg-[#FFD600]/25 text-left transition relative overflow-hidden";
+      bikeBtn.className = "p-3.5 rounded-2xl border-2 border-gray-200 bg-gray-50 text-left transition relative overflow-hidden";
+      parcelBox.classList.remove("hidden");
+    }
+
+    if (dropCoords) updateRouteAndFare();
+  }
+
+  function selectPaymentMethod(method) {
+    selectedPayment = method;
+    const cashBtn = document.getElementById("pay-cash-btn");
+    const upiBtn = document.getElementById("pay-upi-btn");
+
+    if (method === "Cash") {
+      cashBtn.className = "py-2 px-3 rounded-xl text-xs font-extrabold bg-[#FFD600] text-[#111111] flex items-center justify-center gap-1.5";
+      upiBtn.className = "py-2 px-3 rounded-xl text-xs font-extrabold bg-white/10 text-gray-200 flex items-center justify-center gap-1.5";
+    } else {
+      upiBtn.className = "py-2 px-3 rounded-xl text-xs font-extrabold bg-[#FFD600] text-[#111111] flex items-center justify-center gap-1.5";
+      cashBtn.className = "py-2 px-3 rounded-xl text-xs font-extrabold bg-white/10 text-gray-200 flex items-center justify-center gap-1.5";
+    }
+  }
+
+  // ==================== 9. BOOKING FLOW & 12 KM RADAR SEARCH ====================
+  async function handleConfirmBooking() {
+    if (!dropCoords) {
+      showToast("Please select a Drop destination first!");
+      return;
+    }
+
+    let parcelMeta = "";
+    if (selectedService === "parcel") {
+      const rName = document.getElementById("parcel-receiver-name").value.trim();
+      const rPhone = document.getElementById("parcel-receiver-phone").value.trim();
+      const itemType = document.getElementById("parcel-item-type").value;
+      if (!rName || !/^\d{10}$/.test(rPhone)) {
+        showToast("Please enter Receiver Name and 10-digit Phone for Parcel.");
+        return;
+      }
+      parcelMeta = ` | PARCEL: ${itemType} to ${rName} (${rPhone})`;
+    }
+
+    const finalFare = Math.max(10, baseFareAmount - promoDiscount);
+    const rideStartOTP = String(Math.floor(1000 + Math.random() * 9000));
+
+    // Store pickup GPS coordinates inside pickup_location ("Pickup Address [lat,lng]")
+    const formattedPickup = `${pickupCoords.address} [${pickupCoords.lat.toFixed(6)},${pickupCoords.lng.toFixed(6)}]`;
+    const formattedDrop = `${dropCoords.address} [${dropCoords.lat.toFixed(6)},${dropCoords.lng.toFixed(6)}]${parcelMeta}`;
+
+    const btn = document.getElementById("confirm-booking-btn");
+    btn.disabled = true;
+    btn.textContent = "Creating Booking...";
+
+    const newOrderPayload = {
+      customer_name: currentUser.name,
+      customer_phone: currentUser.phone,
+      pickup_location: formattedPickup,
+      drop_location: formattedDrop,
+      service_type: selectedService,
+      distance_km: calculatedDistanceKm,
+      fare: finalFare,
+      payment_method: selectedPayment,
+      ride_otp: rideStartOTP,
+      status: "pending"
+    };
+
+    try {
+      const { data, error } = await supabaseClient
+        .from("orders")
+        .insert([newOrderPayload])
+        .select()
+        .single();
+
+      if (error) throw error;
+      activeCustomerOrder = data;
+    } catch (err) {
+      // Fallback if optional columns differ in Supabase schema
+      const minimalPayload = {
+        customer_name: currentUser.name,
+        customer_phone: currentUser.phone,
+        pickup_location: formattedPickup,
+        drop_location: formattedDrop,
+        fare: finalFare,
+        status: "pending"
+      };
+      const { data: fallbackData } = await supabaseClient
+        .from("orders")
+        .insert([minimalPayload])
+        .select()
+        .single();
+
+      activeCustomerOrder = {
+        ...(fallbackData || minimalPayload),
+        id: fallbackData?.id || Date.now(),
+        ride_otp: rideStartOTP,
+        payment_method: selectedPayment,
+        service_type: selectedService
+      };
+    }
+
+    // Save local metadata for OTP & Payment consistency
+    localStorage.setItem(`zipgo_order_meta_${activeCustomerOrder.id}`, JSON.stringify({
+      ride_otp: rideStartOTP,
+      payment_method: selectedPayment,
+      service_type: selectedService
+    }));
+
+    btn.disabled = false;
+    btn.innerHTML = `<span data-i18n="confirmBookingBtn">Confirm Booking</span> <span>⚡</span>`;
+
+    // Show Radar Searching UI & start 20-second timer
+    showCustomerRadarSearching();
+  }
+
+  function showCustomerRadarSearching() {
+    document.getElementById("booking-panel").classList.add("hidden");
+    document.getElementById("active-ride-panel").classList.add("hidden");
+    document.getElementById("searching-rider-panel").classList.remove("hidden");
+    document.getElementById("no-rider-timeout-box").classList.add("hidden");
+
+    clearTimeout(searchTimeoutTimer);
+    searchTimeoutTimer = setTimeout(() => {
+      if (activeCustomerOrder && activeCustomerOrder.status === "pending") {
+        document.getElementById("no-rider-timeout-box").classList.remove("hidden");
+      }
+    }, 20000);
+  }
+
+  function retryRiderSearch() {
+    document.getElementById("no-rider-timeout-box").classList.add("hidden");
+    showToast("Re-broadcasting ride request within 12 km...");
+    clearTimeout(searchTimeoutTimer);
+    searchTimeoutTimer = setTimeout(() => {
+      if (activeCustomerOrder && activeCustomerOrder.status === "pending") {
+        document.getElementById("no-rider-timeout-box").classList.remove("hidden");
+      }
+    }, 20000);
+  }
+
+  function openCancelReasonModal() {
+    document.getElementById("cancel-reason-modal").classList.remove("hidden");
+  }
+
+  async function confirmOrderCancellation() {
+    const selectedRadio = document.querySelector('input[name="cancel_reason"]:checked');
+    const reason = selectedRadio ? selectedRadio.value : "Cancelled by user";
+    closeModal("cancel-reason-modal");
+
+    if (activeCustomerOrder) {
+      try {
+        await supabaseClient
+          .from("orders")
+          .update({ status: "cancelled" })
+          .eq("id", activeCustomerOrder.id);
+      } catch (e) {}
+    }
+
+    clearTimeout(searchTimeoutTimer);
+    activeCustomerOrder = null;
+    document.getElementById("searching-rider-panel").classList.add("hidden");
+    document.getElementById("active-ride-panel").classList.add("hidden");
+    document.getElementById("booking-panel").classList.remove("hidden");
+    showToast(`Order cancelled (${reason}).`);
+  }
+
+  function switchCustomerTab(tab) {
+    ["home", "travel", "parcel", "profile"].forEach(t => {
+      document.getElementById(`cust-tab-${t}`).classList.add("hidden");
+      const btn = document.getElementById(`nav-btn-${t}`);
+      btn.classList.remove("text-[#FFD600]", "font-extrabold");
+      btn.classList.add("text-gray-400", "font-bold");
+    });
+
+    document.getElementById(`cust-tab-${tab}`).classList.remove("hidden");
+    const activeBtn = document.getElementById(`nav-btn-${tab}`);
+    activeBtn.classList.remove("text-gray-400", "font-bold");
+    activeBtn.classList.add("text-[#FFD600]", "font-extrabold");
+
+    if (tab === "home" && customerMap) {
+      setTimeout(() => customerMap.invalidateSize(), 150);
+    } else if (tab === "travel" || tab === "parcel") {
+      loadCustomerOrderHistory();
+    }
+  }
+
+  async function loadCustomerOrderHistory() {
+    if (!currentUser) return;
+    try {
+      const { data: orders } = await supabaseClient
+        .from("orders")
+        .select("*")
+        .eq("customer_phone", currentUser.phone)
+        .order("id", { ascending: false });
+
+      const list = orders || [];
+      const ridesContainer = document.getElementById("customer-rides-list");
+      const parcelsContainer = document.getElementById("customer-parcels-list");
+
+      const rideOrders = list.filter(o => !String(o.drop_location).includes("PARCEL:") && o.service_type !== "parcel");
+      const parcelOrders = list.filter(o => String(o.drop_location).includes("PARCEL:") || o.service_type === "parcel");
+
+      ridesContainer.innerHTML = rideOrders.length === 0
+        ? `<div class="bg-white rounded-2xl p-6 text-center text-xs text-gray-500 font-semibold border border-gray-200">No Bike Taxi rides yet. Book your first ride!</div>`
+        : rideOrders.map(renderHistoryCard).join("");
+
+      parcelsContainer.innerHTML = parcelOrders.length === 0
+        ? `<div class="bg-white rounded-2xl p-6 text-center text-xs text-gray-500 font-semibold border border-gray-200">No Local Parcel deliveries yet. Send a package now!</div>`
+        : parcelOrders.map(renderHistoryCard).join("");
+    } catch (e) {}
+  }
+
+  function renderHistoryCard(o) {
+    const cleanPickup = String(o.pickup_location || "").replace(/\[.*?\]/g, "").trim();
+    const cleanDrop = String(o.drop_location || "").replace(/\[.*?\]/g, "").trim();
+    const badgeColor =
+      o.status === "completed" ? "bg-emerald-100 text-emerald-800" :
+      o.status === "cancelled" ? "bg-red-100 text-red-700" :
+      "bg-amber-100 text-amber-800";
+
+    return `
+      <div class="bg-white rounded-2xl p-4 border border-gray-200 shadow-sm">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-[10px] font-extrabold uppercase px-2.5 py-1 rounded-full ${badgeColor}">${o.status}</span>
+          <span class="text-base font-black text-[#111111]">₹${o.fare}</span>
+        </div>
+        <div class="text-xs space-y-1 text-gray-700">
+          <div class="truncate"><strong class="text-emerald-600">●</strong> ${cleanPickup}</div>
+          <div class="truncate"><strong class="text-black">■</strong> ${cleanDrop}</div>
+        </div>
+      </div>
+    `;
+  }
+
+  // ==================== 10. RIDER MODE MAP, CONTINUOUS GPS & 12 KM RADIUS FILTER ====================
+  function initRiderMap() {
+    if (!riderMap) {
+      riderMap = L.map("rider-map", {
+        zoomControl: false,
+        attributionControl: true
+      }).setView([riderCoords.lat, riderCoords.lng], 14);
+
+      L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
+        attribution: "&copy; OpenStreetMap &copy; CARTO",
+        subdomains: "abcd",
+        maxZoom: 20,
+        updateWhenIdle: false,
+        keepBuffer: 4
+      }).addTo(riderMap);
+
+      // Manual map pin fallback for testing/moving Rider GPS
+      riderMap.on("click", (e) => {
+        updateRiderGPSPin(e.latlng.lat, e.latlng.lng);
+        showToast("Rider GPS coordinates updated on map!");
+        syncSupabaseOrdersLoop();
+      });
+    }
+
+    setTimeout(() => {
+      if (riderMap) riderMap.invalidateSize();
+    }, 200);
+
+    startContinuousRiderGPS();
+  }
+
+  function startContinuousRiderGPS() {
+    if (!("geolocation" in navigator)) {
+      updateRiderGPSPin(riderCoords.lat, riderCoords.lng);
+      return;
+    }
+
+    riderWatchId = navigator.geolocation.watchPosition(
+      (pos) => {
+        updateRiderGPSPin(pos.coords.latitude, pos.coords.longitude);
+      },
+      () => {
+        updateRiderGPSPin(riderCoords.lat, riderCoords.lng);
+      },
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 5000 }
+    );
+  }
+
+  function refreshRiderGPS(fly = true) {
+    if (!("geolocation" in navigator)) {
+      showToast("Tap anywhere on the Rider map to set your GPS pin.");
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        updateRiderGPSPin(pos.coords.latitude, pos.coords.longitude, fly);
+        showToast("Rider GPS location refreshed!");
+        syncSupabaseOrdersLoop();
+      },
+      () => {
+        showToast("GPS permission unavailable. Tap map to place your Rider pin.");
+      },
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 5000 }
+    );
+  }
+
+  function updateRiderGPSPin(lat, lng, fly = false) {
+    riderCoords = { lat, lng };
+    document.getElementById("rider-gps-coords-badge").textContent =
+      `GPS Active: ${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+
+    const bikeMarkerIcon = L.divIcon({
+      className: "",
+      html: `<div style="background:#FFD600;border:3px solid #111111;width:36px;height:36px;border-radius:9999px;display:flex;align-items:center;justify-content:center;font-size:18px;box-shadow:0 4px 12px rgba(0,0,0,0.35);">🏍️</div>`,
+      iconSize: [36, 36],
+      iconAnchor: [18, 18]
+    });
+
+    if (!riderGPSMarker && riderMap) {
+      riderGPSMarker = L.marker([lat, lng], { icon: bikeMarkerIcon }).addTo(riderMap);
+      riderMap.setView([lat, lng], 14);
+    } else if (riderGPSMarker) {
+      riderGPSMarker.setLatLng([lat, lng]);
+      if (fly && riderMap) riderMap.flyTo([lat, lng], 15);
+    }
+  }
+
+  function toggleRiderOnlineStatus() {
+    const balance = Number(currentUser?.wallet_balance || 0);
+    if (!isRiderOnline && balance <= 10) {
+      showToast("Wallet balance must be above ₹10 to go Online! Please recharge.");
+      openWalletRechargeModal();
+      return;
+    }
+
+    isRiderOnline = !isRiderOnline;
+    const btn = document.getElementById("rider-duty-toggle");
+    const dot = document.getElementById("rider-duty-dot");
+    const txt = document.getElementById("rider-duty-text");
+
+    if (isRiderOnline) {
+      btn.className = "px-4 py-2 rounded-full text-xs font-black uppercase tracking-wider bg-emerald-500 text-black flex items-center gap-2 transition shadow-lg";
+      dot.className = "w-2.5 h-2.5 rounded-full bg-black animate-ping";
+      txt.textContent = "ONLINE";
+      showToast("You are now ONLINE! Showing orders within 12 km.");
+      syncSupabaseOrdersLoop();
+    } else {
+      btn.className = "px-4 py-2 rounded-full text-xs font-black uppercase tracking-wider bg-gray-700 text-gray-200 flex items-center gap-2 transition shadow";
+      dot.className = "w-2.5 h-2.5 rounded-full bg-gray-400";
+      txt.textContent = "OFFLINE";
+      document.getElementById("rider-pending-orders-list").innerHTML =
+        `<div class="bg-white rounded-2xl p-6 text-center text-xs text-gray-500 font-semibold border border-gray-200">Go ONLINE to receive nearby Bike Taxi & Parcel orders within 12 km.</div>`;
+    }
+  }
+
+  // Extract [lat,lng] embedded in pickup_location string
+  function extractCoordsFromLocationString(locStr) {
+    const match = String(locStr || "").match(/\[(-?\d+\.\d+),\s*(-?\d+\.\d+)\]/);
+    if (match) {
+      return { lat: parseFloat(match[1]), lng: parseFloat(match[2]) };
+    }
+    return null;
+  }
+
+  async function riderAcceptOrder(orderId) {
+    if (!isRiderOnline) {
+      showToast("Please switch to ONLINE mode first!");
+      return;
+    }
+
+    try {
+      const { data, error } = await supabaseClient
+        .from("orders")
+        .update({
+          status: "accepted",
+          rider_name: currentUser.name,
+          rider_phone: currentUser.phone,
+          rider_bike: currentUser.bike_number
+        })
+        .eq("id", orderId)
+        .eq("status", "pending")
+        .select()
+        .single();
+
+      if (error || !data) {
+        showToast("Order was already taken or cancelled.");
+        return;
+      }
+
+      activeRiderOrder = data;
+      riderOtpVerifiedForTrip = false;
+      renderRiderActiveOrder();
+      showToast("Order Accepted! Reach pickup and ask Customer for 4-digit OTP.");
+    } catch (e) {
+      showToast("Could not accept order. Please try again.");
+    }
+  }
+
+  function renderRiderActiveOrder() {
+    if (!activeRiderOrder) {
+      document.getElementById("rider-active-order-section").classList.add("hidden");
+      return;
+    }
+
+    document.getElementById("rider-active-order-section").classList.remove("hidden");
+    document.getElementById("rider-active-fare").textContent = `₹${activeRiderOrder.fare}`;
+    document.getElementById("rider-collect-cash-amount").textContent = activeRiderOrder.fare;
+    document.getElementById("rider-active-cust-name").textContent = activeRiderOrder.customer_name || "Customer";
+    document.getElementById("rider-active-cust-phone").textContent = activeRiderOrder.customer_phone || "";
+
+    const cleanPickup = String(activeRiderOrder.pickup_location || "").replace(/\[.*?\]/g, "").trim();
+    const rawDrop = String(activeRiderOrder.drop_location || "").replace(/\[.*?\]/g, "").trim();
+    const parts = rawDrop.split("| PARCEL:");
+
+    document.getElementById("rider-active-pickup").textContent = cleanPickup;
+    document.getElementById("rider-active-drop").textContent = parts[0].trim();
+
+    const parcelInfoEl = document.getElementById("rider-active-parcel-info");
+    if (parts[1]) {
+      parcelInfoEl.textContent = "📦 PARCEL:" + parts[1];
+      parcelInfoEl.classList.remove("hidden");
+    } else {
+      parcelInfoEl.classList.add("hidden");
+    }
+
+    if (activeRiderOrder.status === "in_progress" || riderOtpVerifiedForTrip) {
+      document.getElementById("rider-otp-verify-step").classList.add("hidden");
+      document.getElementById("rider-complete-step").classList.remove("hidden");
+    } else {
+      document.getElementById("rider-otp-verify-step").classList.remove("hidden");
+      document.getElementById("rider-complete-step").classList.add("hidden");
+    }
+  }
+
+  async function riderVerifyStartOTP() {
+    if (!activeRiderOrder) return;
+    const entered = document.getElementById("rider-start-otp-input").value.trim();
+    const meta = JSON.parse(localStorage.getItem(`zipgo_order_meta_${activeRiderOrder.id}`) || "{}");
+    const expectedOtp = String(activeRiderOrder.ride_otp || meta.ride_otp || "");
+
+    if (!/^\d{4}$/.test(entered)) {
+      showToast("Please enter the 4-digit Ride Start OTP.");
+      return;
+    }
+
+    if (expectedOtp && entered !== expectedOtp) {
+      showToast("Incorrect Ride Start OTP! Ask Customer to check their screen.");
+      return;
+    }
+
+    riderOtpVerifiedForTrip = true;
+    activeRiderOrder.status = "in_progress";
+
+    try {
+      await supabaseClient
+        .from("orders")
+        .update({ status: "in_progress" })
+        .eq("id", activeRiderOrder.id);
+    } catch (e) {}
+
+    document.getElementById("rider-start-otp-input").value = "";
+    renderRiderActiveOrder();
+    showToast("OTP Verified! Trip is now IN PROGRESS.");
+  }
+
+  async function riderCompleteOrder() {
+    if (!activeRiderOrder) return;
+
+    const fare = Number(activeRiderOrder.fare || 20);
+    // Deduct 15% platform commission (minimum ₹5)
+    const commission = Math.max(5, Math.round(fare * 0.15));
+    const newWalletBalance = Math.max(0, Number(currentUser.wallet_balance || 50) - commission);
+
+    try {
+      await supabaseClient
+        .from("orders")
+        .update({ status: "completed" })
+        .eq("id", activeRiderOrder.id);
+
+      await supabaseClient
+        .from("riders")
+        .update({ wallet_balance: newWalletBalance })
+        .eq("phone", currentUser.phone);
+    } catch (e) {}
+
+    // Update Rider Wallet & Platform Commission Balance
+    currentUser.wallet_balance = newWalletBalance;
+    localStorage.setItem("zipgo_session", JSON.stringify(currentUser));
+    document.getElementById("rider-wallet-balance").textContent = newWalletBalance.toFixed(2);
+
+    adminCommissionBalance += commission;
+    localStorage.setItem("zipgo_admin_balance", String(adminCommissionBalance));
+
+    showToast(`Ride Completed! ₹${commission} platform fee deducted from wallet.`);
+    activeRiderOrder = null;
+    riderOtpVerifiedForTrip = false;
+    renderRiderActiveOrder();
+    syncSupabaseOrdersLoop();
+  }
+
+  // ==================== 11. REAL-TIME 3-SECOND SUPABASE SYNC LOOP ====================
+  async function syncSupabaseOrdersLoop() {
+    if (!currentUser) return;
+
+    try {
+      // 1. CUSTOMER REAL-TIME ORDER TRACKING
+      if (currentUser.role === "customer" && activeCustomerOrder) {
+        const { data: freshOrder } = await supabaseClient
+          .from("orders")
+          .select("*")
+          .eq("id", activeCustomerOrder.id)
+          .single();
+
+        if (freshOrder) {
+          activeCustomerOrder = freshOrder;
+          const meta = JSON.parse(localStorage.getItem(`zipgo_order_meta_${freshOrder.id}`) || "{}");
+
+          if (freshOrder.status === "accepted" || freshOrder.status === "in_progress") {
+            clearTimeout(searchTimeoutTimer);
+            document.getElementById("searching-rider-panel").classList.add("hidden");
+            document.getElementById("booking-panel").classList.add("hidden");
+            document.getElementById("active-ride-panel").classList.remove("hidden");
+
+            const badge = document.getElementById("active-ride-status-badge");
+            const cancelBtn = document.getElementById("active-ride-cancel-btn");
+            if (freshOrder.status === "in_progress") {
+              badge.textContent = "Ride In Progress";
+              badge.className = "bg-[#FFD600] text-[#111111] text-xs font-black px-3 py-1.5 rounded-full uppercase";
+              cancelBtn.classList.add("hidden");
+            } else {
+              badge.textContent = "Rider Accepted - Arriving Soon";
+              badge.className = "bg-emerald-100 text-emerald-800 text-xs font-extrabold px-3 py-1.5 rounded-full uppercase";
+              cancelBtn.classList.remove("hidden");
+            }
+
+            document.getElementById("customer-ride-start-otp").textContent = freshOrder.ride_otp || meta.ride_otp || "4829";
+            document.getElementById("active-rider-name").textContent = freshOrder.rider_name || "ZipGo Captain";
+            document.getElementById("active-rider-bike").textContent = freshOrder.rider_bike || "UP 32 ZG 2026";
+            document.getElementById("active-rider-phone").textContent = freshOrder.rider_phone ? `+91 ${freshOrder.rider_phone}` : "";
+            document.getElementById("active-ride-fare").textContent = `₹${freshOrder.fare}`;
+            document.getElementById("active-ride-payment").textContent = freshOrder.payment_method || meta.payment_method || "Cash";
+            document.getElementById("active-ride-pickup").textContent = String(freshOrder.pickup_location || "").replace(/\[.*?\]/g, "").trim();
+            document.getElementById("active-ride-drop").textContent = String(freshOrder.drop_location || "").replace(/\[.*?\]/g, "").trim();
+          } else if (freshOrder.status === "completed") {
+            const completedId = freshOrder.id;
+            activeCustomerOrder = null;
+            document.getElementById("active-ride-panel").classList.add("hidden");
+            document.getElementById("booking-panel").classList.remove("hidden");
+
+            if (lastRatedOrderId !== completedId) {
+              lastRatedOrderId = completedId;
+              document.getElementById("rating-modal").classList.remove("hidden");
+            }
+          } else if (freshOrder.status === "cancelled") {
+            activeCustomerOrder = null;
+            document.getElementById("searching-rider-panel").classList.add("hidden");
+            document.getElementById("active-ride-panel").classList.add("hidden");
+            document.getElementById("booking-panel").classList.remove("hidden");
+          }
+        }
+      }
+
+      // 2. RIDER REAL-TIME NEARBY ORDERS (STRICTLY <= 12 KM RADIUS)
+      if (currentUser.role === "rider") {
+        // Refresh Rider wallet from Supabase
+        const { data: riderFresh } = await supabaseClient
+          .from("riders")
+          .select("wallet_balance")
+          .eq("phone", currentUser.phone)
+          .single();
+        if (riderFresh && riderFresh.wallet_balance !== undefined) {
+          currentUser.wallet_balance = Number(riderFresh.wallet_balance);
+          document.getElementById("rider-wallet-balance").textContent = currentUser.wallet_balance.toFixed(2);
+        }
+
+        const listEl = document.getElementById("rider-pending-orders-list");
+        const countBadge = document.getElementById("rider-orders-count");
+
+        if (!isRiderOnline) {
+          countBadge.textContent = "Offline";
+          return;
+        }
+
+        const { data: pendingOrders } = await supabaseClient
+          .from("orders")
+          .select("*")
+          .eq("status", "pending")
+          .order("id", { ascending: false });
+
+        // STRICT 12 KM HAVERSINE FILTER
+        const nearbyOrders = (pendingOrders || [])
+          .map(order => {
+            const pCoords = extractCoordsFromLocationString(order.pickup_location);
+            let distKm = 0;
+            if (pCoords) {
+              distKm = calculateHaversineKm(riderCoords.lat, riderCoords.lng, pCoords.lat, pCoords.lng);
+            }
+            return { ...order, riderDistanceKm: distKm };
+          })
+          .filter(order => order.riderDistanceKm <= 12.0);
+
+        countBadge.textContent = `${nearbyOrders.length} Found`;
+
+        if (nearbyOrders.length === 0) {
+          listEl.innerHTML = `
+            <div class="bg-white rounded-2xl p-6 text-center border border-gray-200">
+              <div class="text-2xl mb-1">📡</div>
+              <div class="text-xs font-extrabold text-[#111111]">Scanning within 12 km radius...</div>
+              <div class="text-[11px] text-gray-500 mt-0.5">No pending requests within 12 km right now.</div>
+            </div>
+          `;
+        } else {
+          listEl.innerHTML = nearbyOrders.map(order => {
+            const cleanPickup = String(order.pickup_location || "").replace(/\[.*?\]/g, "").trim();
+            const cleanDrop = String(order.drop_location || "").replace(/\[.*?\]/g, "").trim();
+            const isParcel = cleanDrop.includes("PARCEL:") || order.service_type === "parcel";
+
+            return `
+              <div class="bg-white rounded-3xl p-4 border-2 border-[#111111] shadow-md animate-slide-up">
+                <div class="flex items-center justify-between mb-2.5">
+                  <div class="flex items-center gap-1.5">
+                    <span class="bg-[#FFD600] text-[#111111] text-[10px] font-black px-2.5 py-1 rounded-full uppercase">
+                      ${isParcel ? "📦 Local Parcel" : "🛵 Bike Taxi"}
+                    </span>
+                    <span class="bg-emerald-100 text-emerald-800 text-[10px] font-extrabold px-2.5 py-1 rounded-full">
+                      ${order.riderDistanceKm.toFixed(1)} km away
+                    </span>
+                  </div>
+                  <div class="text-xl font-black text-[#111111]">₹${order.fare}</div>
+                </div>
+
+                <div class="space-y-1.5 text-xs bg-gray-50 p-3 rounded-2xl mb-3">
+                  <div class="truncate"><strong class="text-emerald-600">● Pickup:</strong> ${cleanPickup}</div>
+                  <div class="truncate"><strong class="text-black">■ Drop:</strong> ${cleanDrop}</div>
+                </div>
+
+                <button onclick="riderAcceptOrder('${order.id}')"
+                  class="w-full py-3 rounded-2xl bg-[#111111] hover:bg-black text-[#FFD600] font-black text-xs uppercase tracking-wider shadow active:scale-95 transition">
+                  ⚡ Accept Order
+                </button>
+              </div>
+            `;
+          }).join("");
+        }
+      }
+    } catch (e) {}
+  }
+
+  // ==================== 12. SUPPORT AI ASSISTANT & SOS ====================
+  function openSupportModal() {
+    document.getElementById("support-modal").classList.remove("hidden");
+  }
+
+  function askZipGoAI(topic) {
+    const replies = {
+      en: {
+        fare: "ZipGo Bike Taxi starts at just ₹15 for the first 2 km, plus ₹6/km thereafter. Use code ZIP10 for an instant ₹10 discount!",
+        parcel: "Local Parcel delivers documents, food, electronics, and packages across your city. Enter receiver details before booking.",
+        rider: "Riders receive ₹50 free welcome wallet credit! Keep wallet balance above ₹10 to stay Online. Recharge anytime via UPI 7055408824.",
+        safety: "Every ZipGo ride has a unique 4-digit Start OTP and an instant Safety/SOS button to share your live trip on WhatsApp."
+      },
+      hi: {
+        fare: "ZipGo बाइक टैक्सी पहले 2 किमी के लिए केवल ₹15 से शुरू होती है, और उसके बाद ₹6/किमी। ₹10 की तुरंत छूट के लिए कोड ZIP10 उपयोग करें!",
+        parcel: "लोकल पार्सल आपके शहर में दस्तावेज़, भोजन और पैकेज तेज़ी से पहुंचाता है।",
+        rider: "राइडर्स को ₹50 मुफ्त वेलकम वॉलेट क्रेडिट मिलता है! ऑनलाइन रहने के लिए वॉलेट बैलेंस ₹10 से अधिक रखें।",
+        safety: "हर ZipGo राइड में एक 4-अंकों का स्टार्ट OTP और WhatsApp पर लाइव यात्रा साझा करने के लिए Safety/SOS बटन होता है।"
+      }
+    };
+
+    const langPack = replies[currentLang] || replies.en;
+    appendAIChatBubble(langPack[topic] || replies.en[topic]);
+  }
+
+  function sendCustomAIChat() {
+    const input = document.getElementById("ai-chat-input");
+    const text = input.value.trim();
+    if (!text) return;
+
+    const container = document.getElementById("ai-chat-messages");
+    container.innerHTML += `<div class="bg-[#FFD600] text-[#111111] font-bold p-2.5 rounded-2xl rounded-tr-none ml-auto max-w-[80%]">${text}</div>`;
+    input.value = "";
+
+    const lower = text.toLowerCase();
+    let reply = "Thank you for contacting ZipGo 24/7 Support! For instant human assistance, tap 'Chat on WhatsApp' below (WhatsApp Support Only).";
+    if (lower.includes("fare") || lower.includes("price") || lower.includes("promo")) {
+      reply = "Base fare is ₹15 for 2 km + ₹6/km extra. Apply promo code ZIP10 for ₹10 OFF!";
+    } else if (lower.includes("wallet") || lower.includes("recharge")) {
+      reply = "Riders can recharge via UPI to 7055408824 and send the screenshot on WhatsApp +917055408824.";
+    } else if (lower.includes("parcel") || lower.includes("delivery")) {
+      reply = "Select 'Local Parcel' on the Home screen, enter Receiver Name & Phone, and confirm your booking!";
+    }
+
+    setTimeout(() => appendAIChatBubble(reply), 350);
+  }
+
+  function appendAIChatBubble(msg) {
+    const container = document.getElementById("ai-chat-messages");
+    container.innerHTML += `<div class="bg-[#111111] text-white p-3 rounded-2xl rounded-tl-none max-w-[85%]">${msg}</div>`;
+    container.scrollTop = container.scrollHeight;
+  }
+
+  function openWalletRechargeModal() {
+    document.getElementById("wallet-recharge-modal").classList.remove("hidden");
+  }
+
+  function openSafetySOSModal() {
+    document.getElementById("sos-modal").classList.remove("hidden");
+  }
+
+  function shareLiveRideWhatsApp() {
+    const riderName = activeCustomerOrder?.rider_name || "ZipGo Partner";
+    const bike = activeCustomerOrder?.rider_bike || "Verified Bike";
+    const pickup = String(activeCustomerOrder?.pickup_location || "").replace(/\[.*?\]/g, "");
+    const drop = String(activeCustomerOrder?.drop_location || "").replace(/\[.*?\]/g, "");
+    const msg = encodeURIComponent(`🚨 ZipGo Live Ride Alert:\nRider: ${riderName} (${bike})\nPickup: ${pickup}\nDrop: ${drop}\nTracking via ZipGo App.`);
+    window.open(`https://wa.me/?text=${msg}`, "_blank");
+  }
+
+  // Post-Ride Rating Helpers
+  function setRideStarRating(stars) {
+    document.querySelectorAll(".star-btn").forEach((btn, idx) => {
+      btn.style.color = idx < stars ? "#FFD600" : "#D1D5DB";
+    });
+  }
+
+  function toggleFeedbackTag(btn) {
+    btn.classList.toggle("bg-[#FFD600]");
+    btn.classList.toggle("border-[#111111]");
+  }
+
+  function submitRideRating() {
+    closeModal("rating-modal");
+    showToast("Thank you for rating your ZipGo ride! ⭐");
+  }
+
+  // ==================== 13. HIDDEN OWNER ADMIN PANEL (?admin=subhnn) ====================
+  function verifyAdminAccess() {
+    const phone = document.getElementById("admin-phone-input").value.trim();
+    const pass = document.getElementById("admin-pass-input").value.trim();
+
+    if (phone === "7055408824" && pass === "248899") {
+      document.getElementById("admin-login-gate").classList.add("hidden");
+      document.getElementById("admin-dashboard-content").classList.remove("hidden");
+      loadAdminData();
+      showToast("Welcome Owner! Command Center Unlocked.");
+    } else {
+      showToast("Access Denied: Invalid Owner Phone or 6-Digit Master Password.");
+    }
+  }
+
+  function exitAdminMode() {
+    window.history.replaceState({}, document.title, window.location.pathname);
+    document.getElementById("admin-portal").classList.add("hidden");
+    document.getElementById("top-header").classList.remove("hidden");
+    document.getElementById("auth-screen").classList.remove("hidden");
+  }
+
+  async function loadAdminData() {
+    try {
+      const [{ data: riders }, { data: orders }] = await Promise.all([
+        supabaseClient.from("riders").select("*").order("id", { ascending: false }),
+        supabaseClient.from("orders").select("*").order("id", { ascending: false })
+      ]);
+
+      const allOrders = orders || [];
+      const completedOrders = allOrders.filter(o => o.status === "completed");
+
+      // Calculate total commission if local storage is 0
+      const computedCommission = completedOrders.reduce((acc, o) => {
+        return acc + Math.max(5, Math.round(Number(o.fare || 0) * 0.15));
+      }, 0);
+
+      if (adminCommissionBalance === 0 && computedCommission > 0 && adminWithdrawals.length === 0) {
+        adminCommissionBalance = computedCommission;
+        localStorage.setItem("zipgo_admin_balance", String(adminCommissionBalance));
+      }
+
+      document.getElementById("admin-total-rides").textContent = completedOrders.length;
+      document.getElementById("admin-available-balance").textContent = adminCommissionBalance.toFixed(2);
+
+      // Render Riders List with +₹100 & +₹200 Top-up Buttons
+      const ridersContainer = document.getElementById("admin-riders-list");
+      ridersContainer.innerHTML = (!riders || riders.length === 0)
+        ? `<p class="text-xs text-gray-500">No registered riders found.</p>`
+        : riders.map(r => `
+          <div class="bg-black/40 border border-white/10 rounded-2xl p-3 flex items-center justify-between gap-2">
+            <div>
+              <div class="text-xs font-extrabold text-white">${r.name} <span class="text-[#FFD600]">(${r.bike_number || "Bike"})</span></div>
+              <div class="text-[11px] text-gray-400">+91 ${r.phone} • Wallet: <strong class="text-emerald-400">₹${Number(r.wallet_balance || 0).toFixed(2)}</strong></div>
+            </div>
+            <div class="flex gap-1.5">
+              <button onclick="adminTopUpRider('${r.id}', ${Number(r.wallet_balance || 0)}, 100)"
+                class="bg-[#FFD600] text-black text-[11px] font-black px-2.5 py-1.5 rounded-xl">+₹100</button>
+              <button onclick="adminTopUpRider('${r.id}', ${Number(r.wallet_balance || 0)}, 200)"
+                class="bg-emerald-500 text-black text-[11px] font-black px-2.5 py-1.5 rounded-xl">+₹200</button>
+            </div>
+          </div>
+        `).join("");
+
+      // Render Orders List
+      const ordersContainer = document.getElementById("admin-orders-list");
+      ordersContainer.innerHTML = allOrders.length === 0
+        ? `<p class="text-xs text-gray-500">No orders recorded yet.</p>`
+        : allOrders.map(o => `
+          <div class="bg-black/40 border border-white/10 rounded-2xl p-3 text-xs">
+            <div class="flex justify-between font-bold mb-1">
+              <span class="text-[#FFD600]">#${o.id} • ${o.customer_name || "Customer"}</span>
+              <span class="uppercase text-[10px] px-2 py-0.5 rounded bg-white/10">${o.status} • ₹${o.fare}</span>
+            </div>
+            <div class="text-[11px] text-gray-400 truncate">${String(o.pickup_location || "").replace(/\[.*?\]/g, "")} → ${String(o.drop_location || "").replace(/\[.*?\]/g, "")}</div>
+          </div>
+        `).join("");
+
+      renderWithdrawalHistory();
+    } catch (e) {}
+  }
+
+  async function adminTopUpRider(riderId, currentBal, addAmount) {
+    const newBal = Number(currentBal) + addAmount;
+    try {
+      await supabaseClient
+        .from("riders")
+        .update({ wallet_balance: newBal })
+        .eq("id", riderId);
+      showToast(`Added +₹${addAmount} to Rider Wallet! New balance: ₹${newBal}`);
+      loadAdminData();
+    } catch (e) {
+      showToast("Failed to update rider balance.");
+    }
+  }
+
+  function openWithdrawModal() {
+    document.getElementById("modal-avail-bal").textContent = adminCommissionBalance.toFixed(2);
+    document.getElementById("admin-withdraw-modal").classList.remove("hidden");
+  }
+
+  function switchPayoutMethod(method) {
+    currentPayoutMethod = method;
+    if (method === "upi") {
+      document.getElementById("payout-tab-upi").className = "py-2.5 rounded-xl text-xs font-extrabold bg-[#FFD600] text-[#111111]";
+      document.getElementById("payout-tab-bank").className = "py-2.5 rounded-xl text-xs font-extrabold bg-white/10 text-gray-300";
+      document.getElementById("payout-upi-fields").classList.remove("hidden");
+      document.getElementById("payout-bank-fields").classList.add("hidden");
+    } else {
+      document.getElementById("payout-tab-bank").className = "py-2.5 rounded-xl text-xs font-extrabold bg-[#FFD600] text-[#111111]";
+      document.getElementById("payout-tab-upi").className = "py-2.5 rounded-xl text-xs font-extrabold bg-white/10 text-gray-300";
+      document.getElementById("payout-bank-fields").classList.remove("hidden");
+      document.getElementById("payout-upi-fields").classList.add("hidden");
+    }
+  }
+
+  function processAdminWithdrawal() {
+    const amount = parseFloat(document.getElementById("withdraw-amount-input").value);
+    if (!amount || amount <= 0) {
+      showToast("Enter a valid withdrawal amount.");
+      return;
+    }
+    if (amount > adminCommissionBalance) {
+      showToast("Insufficient Available Commission Balance.");
+      return;
+    }
+
+    let destination = "";
+    if (currentPayoutMethod === "upi") {
+      const app = document.getElementById("withdraw-upi-app").value;
+      const upiId = document.getElementById("withdraw-upi-id").value.trim();
+      if (!upiId) {
+        showToast("Please enter your UPI ID.");
+        return;
+      }
+      destination = `${app} (${upiId})`;
+    } else {
+      const holder = document.getElementById("withdraw-acc-name").value.trim();
+      const acc = document.getElementById("withdraw-acc-num").value.trim();
+      const ifsc = document.getElementById("withdraw-ifsc").value.trim().toUpperCase();
+      if (!holder || !acc || !ifsc) {
+        showToast("Please fill all Bank Account details.");
+        return;
+      }
+      destination = `Bank A/C ••••${acc.slice(-4)} (${ifsc})`;
+    }
+
+    adminCommissionBalance -= amount;
+    localStorage.setItem("zipgo_admin_balance", String(adminCommissionBalance));
+
+    const txRecord = {
+      id: "WD" + Math.floor(100000 + Math.random() * 900000),
+      amount: amount.toFixed(2),
+      destination,
+      status: "Transfer Initiated (2–5 Mins)",
+      date: new Date().toLocaleString()
+    };
+    adminWithdrawals.unshift(txRecord);
+    localStorage.setItem("zipgo_admin_withdrawals", JSON.stringify(adminWithdrawals));
+
+    document.getElementById("admin-available-balance").textContent = adminCommissionBalance.toFixed(2);
+    document.getElementById("withdraw-amount-input").value = "";
+    closeModal("admin-withdraw-modal");
+    renderWithdrawalHistory();
+    showToast(`✅ ₹${amount.toFixed(2)} Transfer Initiated (2–5 Mins)!`);
+  }
+
+  function renderWithdrawalHistory() {
+    const container = document.getElementById("admin-withdrawal-history");
+    if (adminWithdrawals.length === 0) {
+      container.innerHTML = `<p class="text-gray-500">No withdrawals initiated yet.</p>`;
+      return;
+    }
+    container.innerHTML = adminWithdrawals.map(w => `
+      <div class="bg-black/40 border border-white/10 rounded-xl p-2.5 flex items-center justify-between">
+        <div>
+          <div class="font-extrabold text-white">₹${w.amount} → ${w.destination}</div>
+          <div class="text-[10px] text-gray-400">${w.id} • ${w.date}</div>
+        </div>
+        <span class="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 px-2 py-1 rounded-lg">${w.status}</span>
+      </div>
+    `).join("");
+  }
+
+  // ==================== 14. UTILITY HELPERS ====================
+  function closeModal(id) {
+    document.getElementById(id).classList.add("hidden");
+  }
+
+  let toastTimer = null;
+  function showToast(msg) {
+    const el = document.getElementById("toast-banner");
+    el.textContent = msg;
+    el.classList.remove("hidden");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.add("hidden"), 3200);
+  }
+</script>
+</body>
+</html>
